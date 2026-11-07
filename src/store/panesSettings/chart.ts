@@ -61,14 +61,6 @@ export interface IndicatorSettings {
   version?: string
   preview?: Blob
 }
-export interface MarketProfileSettings {
-  enabled: boolean
-  binSize: number | null // null = automatic
-  width: number // % of the plot width
-  valueArea: number // % of the total count around the POC
-  showCounts: boolean
-}
-
 export interface ChartPaneState {
   _id?: string
   indicators?: { [id: string]: IndicatorSettings }
@@ -97,7 +89,6 @@ export interface ChartPaneState {
   showTimeScale: boolean
   hiddenMarkets: { [indicatorId: string]: boolean }
   barSpacing: number
-  marketProfile: MarketProfileSettings
 }
 
 const getters = {} as GetterTree<ChartPaneState, ModulesState>
@@ -137,15 +128,7 @@ const state = {
   showRightScale: true,
   showTimeScale: true,
   hiddenMarkets: {},
-  barSpacing: null,
-  // price profile of the visible bars (count per price bin, no volumes)
-  marketProfile: {
-    enabled: false,
-    binSize: null,
-    width: 25,
-    valueArea: 70,
-    showCounts: true
-  }
+  barSpacing: null
 } as ChartPaneState
 
 const actions = {
@@ -574,12 +557,6 @@ const mutations = {
     } else {
       state.layouting = !state.layouting
     }
-  },
-  TOGGLE_MARKET_PROFILE(state) {
-    state.marketProfile.enabled = !state.marketProfile.enabled
-  },
-  SET_MARKET_PROFILE_OPTION(state, { key, value }) {
-    Vue.set(state.marketProfile, key, value)
   },
   TOGGLE_FILL_GAPS_WITH_EMPTY(state) {
     state.fillGapsWithEmpty = !state.fillGapsWithEmpty

@@ -18,19 +18,6 @@
           <i class="icon-add-photo"></i>
           <span>Snapshot</span>
         </button>
-        <div class="dropdown-divider"></div>
-        <div class="dropdown-item">
-          <label class="checkbox-control -small" @click.stop>
-            <input
-              type="checkbox"
-              class="form-control"
-              :checked="showMarketProfile"
-              @change="$store.commit(paneId + '/TOGGLE_MARKET_PROFILE')"
-            />
-            <div></div>
-            <span>Market profile</span>
-          </label>
-        </div>
       </template>
       <button
         v-for="option of timeframes"
@@ -134,11 +121,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   set showIndicators(value) {
     this.$store.commit(`${this.paneId}/TOGGLE_INDICATORS`, value)
-  }
-
-  get showMarketProfile() {
-    const settings = this.$store.state[this.paneId].marketProfile
-    return !!(settings && settings.enabled)
   }
 
   get timeframeForHuman() {

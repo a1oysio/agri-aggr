@@ -5,9 +5,7 @@ import { join } from 'path'
 import {
   RawPoint,
   computeMonthlyReturns,
-  computePriceProfile,
   computeQuoteChange,
-  niceStep,
   observationValue
 } from '@/utils/agriAnalysis'
 
@@ -121,91 +119,5 @@ describe('computeQuoteChange', () => {
     expect(single.abs).toBe(null)
     expect(single.pct).toBe(null)
     expect(computeQuoteChange(null, null)).toBe(null)
-  })
-})
-
-describe('computePriceProfile', () => {
-  test('counts bars touching each bin, fixed bin size', () => {
-    const profile = computePriceProfile(
-      [
-        { low: 249, high: 250 }, // 249 -> [245,250), 250 -> [250,255)
-        { low: 251, high: 253 }, // [250,255)
-        { low: 256, high: 256 }, // [255,260)
-        { low: 252, high: 254 } // [250,255)
-      ],
-      { binSize: 5 }
-    )
-
-    expect(profile.binSize).toBe(5)
-    expect(profile.bins.map(bin => [bin.from, bin.count])).toEqual([
-      [245, 1],
-      [250, 3],
-      [255, 1]
-    ])
-    expect(profile.bars).toBe(4)
-    expect(profile.total).toBe(5)
-    expect(profile.bins[profile.poc].from).toBe(250)
-  })
-
-  test('empty bins between ranges are kept with count 0', () => {
-    const profile = computePriceProfile(
-      [
-        { low: 100, high: 100 },
-        { low: 130, high: 130 }
-      ],
-      { binSize: 10 }
-    )
-    expect(profile.bins.map(bin => bin.count)).toEqual([1, 0, 0, 1])
-  })
-
-  test('low > high (Bologna) and one-sided values', () => {
-    const profile = computePriceProfile(
-      [
-        { low: 260, high: 250 },
-        { low: null, high: 255 },
-        { low: null, high: null } // ignored, never 0
-      ],
-      { binSize: 5 }
-    )
-    expect(profile.bars).toBe(2)
-    expect(profile.bins.map(bin => [bin.from, bin.count])).toEqual([
-      [250, 1],
-      [255, 2],
-      [260, 1]
-    ])
-  })
-
-  test('value area reaches 70% expanding from the POC', () => {
-    const counts = [1, 2, 8, 3, 1]
-    const bars = []
-    counts.forEach((count, i) => {
-      for (let j = 0; j < count; j++) {
-        bars.push({ low: i * 10 + 1, high: i * 10 + 1 })
-      }
-    })
-    const profile = computePriceProfile(bars, { binSize: 10 })
-
-    expect(profile.poc).toBe(2)
-    // 8 + 3 (upper neighbour, larger) = 11 >= 0.7 * 15
-    expect(profile.valueArea).toEqual({ from: 2, to: 3 })
-    expect(profile.valueAreaCount).toBe(11)
-  })
-
-  test('automatic nice bin size', () => {
-    expect(niceStep(0.7)).toBe(1)
-    expect(niceStep(2.2)).toBe(2.5)
-    expect(niceStep(3)).toBe(5)
-    expect(niceStep(0.012)).toBe(0.02)
-    const profile = computePriceProfile([
-      { low: 200, high: 210 },
-      { low: 280, high: 290 }
-    ])
-    // (290 - 200) / 30 = 3 -> 5
-    expect(profile.binSize).toBe(5)
-  })
-
-  test('nothing quoted', () => {
-    expect(computePriceProfile([])).toBe(null)
-    expect(computePriceProfile([{ low: null, high: null }])).toBe(null)
   })
 })

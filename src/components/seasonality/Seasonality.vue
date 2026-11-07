@@ -219,6 +219,7 @@ import {
 } from '@/utils/agriAnalysis'
 import { isAgriMarket } from '@/services/productsService'
 import { MONTHS, SEASONAL_MIN_SEASONS } from './constants'
+import { niceStep } from '@/utils/svgPlot'
 
 const PRICE_FIELD_LABELS = {
   mid: 'punto medio (min+max)/2',
@@ -248,16 +249,6 @@ function formatDate(date: string) {
 
 function hasWeek53(isoYear: number) {
   return isoWeekOf(`${isoYear}-12-28`).week === 53
-}
-
-function niceStep(range: number, count: number) {
-  const raw = range / count
-  const magnitude = Math.pow(10, Math.floor(Math.log10(raw)))
-  const normalized = raw / magnitude
-  const nice =
-    normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
-
-  return nice * magnitude
 }
 
 interface Line {

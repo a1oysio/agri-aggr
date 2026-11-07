@@ -7,6 +7,11 @@ import {
   computeMonthlyReturns,
   computeQuoteChange,
   computeSeasonality,
+  computeStorage,
+  campaignDates,
+  isValidMonthDay,
+  storageCost,
+  StorageTerms,
   isoWeekOf,
   observationValue,
   quantile
@@ -234,5 +239,157 @@ describe.skipIf(!existsSync(REAL))('real data VERONA:4 seasonality', () => {
       date: '2025-01-13',
       price: 249.5
     })
+  })
+})
+
+const SOY: StorageTerms = {
+  start: '10-01',
+  payFrom: '01-01',
+  sellBy: '07-31',
+  cost: 2,
+  period: 'week'
+}
+
+describe('storage terms', () => {
+  test('valid day-month, 29 february refused', () => {
+    expect(isValidMonthDay('10-01')).toBe(true)
+    expect(isValidMonthDay('02-29')).toBe(false)
+    expect(isValidMonthDay('04-31')).toBe(false)
+    expect(isValidMonthDay('1-01')).toBe(false)
+  })
+
+  test('campaign dates cross the year', () => {
+    expect(campaignDates(SOY, 2024)).toEqual({
+      start: '2024-10-01',
+      payFrom: '2025-01-01',
+      sellBy: '2025-07-31'
+    })
+    expect(() =>
+      campaignDates({ ...SOY, payFrom: '09-30', sellBy: '10-15' }, 2024)
+    ).toThrow()
+  })
+
+  test('weekly cost: every started week is paid', () => {
+    const cost = (date: string) => storageCost(SOY, '2025-01-01', date)
+    expect(cost('2024-12-30')).toEqual({ periods: 0, cost: 0 })
+    expect(cost('2025-01-01')).toEqual({ periods: 1, cost: 2 })
+    expect(cost('2025-01-07')).toEqual({ periods: 1, cost: 2 })
+    expect(cost('2025-01-08')).toEqual({ periods: 2, cost: 4 })
+  })
+
+  test('monthly cost: every started month is paid in full', () => {
+    const monthly = { ...SOY, period: 'month' as const, cost: 5 }
+    const cost = (payFrom: string, date: string) =>
+      storageCost(monthly, payFrom, date).periods
+    expect(cost('2025-01-01', '2025-01-31')).toBe(1)
+    expect(cost('2025-01-01', '2025-02-01')).toBe(2)
+    expect(cost('2025-01-01', '2025-07-28')).toBe(7)
+    expect(cost('2025-01-15', '2025-02-14')).toBe(1)
+    expect(cost('2025-01-15', '2025-02-15')).toBe(2)
+    expect(storageCost(monthly, '2025-01-01', '2025-07-28').cost).toBe(35)
+  })
+})
+
+describe('computeStorage', () => {
+  const points: RawPoint[] = [
+    ['2023-09-25', 290, 290], // before the first campaign: data start earlier
+    ['2023-10-02', 300, 300], // delivery 2023/24
+    ['2023-11-06', null, null], // not quoted: no sale
+    ['2024-01-08', 310, 310],
+    ['2024-07-29', 330, 330], // last sale before 2024-07-31
+    ['2024-09-02', 340, 340], // between campaigns: ignored
+    ['2024-10-07', 400, 400], // delivery 2024/25
+    ['2025-01-06', 420, 420],
+    ['2025-07-28', 410, 410],
+    ['2025-10-06', 380, 380] // 2025/26 ongoing
+  ]
+  const result = computeStorage(points, SOY)
+  const [ongoing, c2024, c2023] = result.campaigns
+
+  test('campaigns and status', () => {
+    expect(result.campaigns.map(c => [c.label, c.status])).toEqual([
+      ['2025/26', 'ongoing'],
+      ['2024/25', 'complete'],
+      ['2023/24', 'complete']
+    ])
+    expect(result.complete).toHaveLength(2)
+    expect(ongoing.sales).toHaveLength(1)
+  })
+
+  test('net price and gain vs delivery', () => {
+    expect(c2023.delivery).toMatchObject({
+      date: '2023-10-02',
+      price: 300,
+      gain: 0
+    })
+    expect(c2023.sales.map(s => s.date)).toEqual([
+      '2023-10-02',
+      '2024-01-08',
+      '2024-07-29'
+    ])
+    // 2024-01-08: 2 started weeks from 2024-01-01
+    expect(c2023.sales[1]).toMatchObject({
+      periods: 2,
+      cost: 4,
+      net: 306,
+      gain: 6
+    })
+    // 2024-07-29: 210 days -> 31 started weeks
+    expect(c2023.sales[2]).toMatchObject({
+      periods: 31,
+      cost: 62,
+      net: 268,
+      gain: -32
+    })
+    expect(c2023.best.date).toBe('2024-01-08')
+    expect(c2023.deadline.date).toBe('2024-07-29')
+    expect(c2023.deadlineGapDays).toBe(2)
+    expect(c2024.sales[1]).toMatchObject({ periods: 1, cost: 2, gain: 18 })
+  })
+
+  test('weeks since delivery and stats on complete campaigns', () => {
+    expect(c2023.delivery.week).toBe(1) // 2023-10-01 is a sunday
+    expect(c2023.sales[1].week).toBe(15)
+    expect(result.stats[1]).toMatchObject({ n: 2, median: 0, positive: 0 })
+    expect(result.stats[15]).toMatchObject({ n: 1, median: 6, positive: 1 })
+  })
+
+  test('truncated when the data start after the delivery date', () => {
+    const late = computeStorage(points.slice(1), SOY)
+    expect(late.campaigns[2].status).toBe('truncated')
+    expect(late.complete.map(c => c.label)).toEqual(['2024/25'])
+  })
+})
+
+describe.skipIf(!existsSync(REAL))('real data VERONA:73 storage', () => {
+  test('delivery price is the first CSV quotation on/after 1 october', () => {
+    const rows = readdirSync(REAL)
+      .filter(file => file.endsWith('.csv'))
+      .flatMap(file =>
+        readFileSync(join(REAL, file), 'utf8').trim().split('\n').slice(1)
+      )
+      .map(line => line.split(','))
+      .filter(([, code]) => code === '73')
+    const points: RawPoint[] = rows.map(([date, , low, high]) => [
+      date,
+      low === '' ? null : +low,
+      high === '' ? null : +high
+    ])
+    const campaign = computeStorage(points, SOY).campaigns.find(
+      c => c.year === 2024
+    )
+    const first = rows
+      .filter(([date, , low, high]) => date >= '2024-10-01' && (low || high))
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1))[0]
+
+    expect(campaign.delivery.date).toBe(first[0])
+    expect(campaign.delivery.price).toBe(
+      observationValue(
+        first[2] === '' ? null : +first[2],
+        first[3] === '' ? null : +first[3],
+        'mid'
+      )
+    )
+    expect(campaign.status).toBe('complete')
   })
 })

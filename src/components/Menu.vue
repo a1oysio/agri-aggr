@@ -65,6 +65,18 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
+          @click="addPane('storage-analysis')"
+        >
+          <div>
+            <div>Stoccaggio</div>
+            <div class="dropdown-item__subtitle">
+              Vendere alla consegna o stoccare: netto dei costi, per campagna
+            </div>
+          </div>
+          <i class="icon-plus" />
+        </button>
+        <button
+          class="dropdown-item dropdown-item--space-between"
           @click="addPane('watchlist')"
         >
           <div>

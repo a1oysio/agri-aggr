@@ -7,6 +7,7 @@ import alerts from './alerts'
 import monthlyReturns from './monthlyReturns'
 import watchlist from './watchlist'
 import seasonality from './seasonality'
+import storageAnalysis from './storageAnalysis'
 
 export default {
   chart,
@@ -17,5 +18,6 @@ export default {
   alerts,
   'monthly-returns': monthlyReturns,
   watchlist,
-  seasonality
+  seasonality,
+  'storage-analysis': storageAnalysis
 }

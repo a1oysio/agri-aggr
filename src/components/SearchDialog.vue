@@ -205,7 +205,7 @@ export default {
       // panes showing one product (never averaged with another one)
       return (
         this.targetPaneId &&
-        ['chart', 'monthly-returns', 'seasonality'].indexOf(
+        ['chart', 'monthly-returns', 'seasonality', 'storage-analysis'].indexOf(
           this.$store.state.panes.panes[this.targetPaneId].type
         ) !== -1
       )

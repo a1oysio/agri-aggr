@@ -414,3 +414,302 @@ export function computeSeasonality(
 
   return { startWeek, order, seasons, last, history, stats, position }
 }
+
+export type StoragePeriod = 'week' | 'month'
+
+/**
+ * Storage contract of one product, entered by the user (not exchange data).
+ * Dates are day-month ("MM-DD") repeated every campaign:
+ * delivery (start) -> free storage -> paid from `payFrom` -> sell by `sellBy`.
+ */
+export interface StorageTerms {
+  start: string // MM-DD delivery at harvest, campaign start
+  payFrom: string // MM-DD storage is paid from this day (included)
+  sellBy: string // MM-DD last day to sell (included)
+  cost: number // EUR per unit of the product (e.g. per t) per period
+  period: StoragePeriod
+}
+
+const DAY_MS = 86400000
+
+function dayNumber(date: string) {
+  const [y, m, d] = date.split('-').map(Number)
+  return Date.UTC(y, m - 1, d) / DAY_MS
+}
+
+function dateOfDay(day: number) {
+  return new Date(day * DAY_MS).toISOString().slice(0, 10)
+}
+
+/** First date >= `from` (YYYY-MM-DD) with the given MM-DD */
+function nextDayMonth(from: string, monthDay: string) {
+  const year = +from.slice(0, 4)
+  const candidate = `${year}-${monthDay}`
+
+  return candidate >= from ? candidate : `${year + 1}-${monthDay}`
+}
+
+export function isValidMonthDay(monthDay: string) {
+  if (!/^\d\d-\d\d$/.test(monthDay)) {
+    return false
+  }
+
+  const [m, d] = monthDay.split('-').map(Number)
+  // 2001: not a leap year, 29 february is refused (not every year has it)
+  const date = new Date(Date.UTC(2001, m - 1, d))
+
+  return date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+}
+
+export interface CampaignDates {
+  start: string
+  payFrom: string
+  sellBy: string
+}
+
+/** Dates of the campaign starting in `year` (payFrom >= start, sellBy >= payFrom) */
+export function campaignDates(
+  terms: StorageTerms,
+  year: number
+): CampaignDates {
+  const start = `${year}-${terms.start}`
+  const payFrom = nextDayMonth(start, terms.payFrom)
+  const sellBy = nextDayMonth(payFrom, terms.sellBy)
+
+  if (dayNumber(sellBy) - dayNumber(start) >= 365) {
+    throw new Error(
+      'dalla consegna alla data limite non può passare più di un anno'
+    )
+  }
+
+  return { start, payFrom, sellBy }
+}
+
+/**
+ * Storage paid when selling on `date`. Nothing before `payFrom`; from then on
+ * every started period is paid in full: weeks of 7 days counted from
+ * `payFrom`, months counted from the day of month of `payFrom`.
+ */
+export function storageCost(
+  terms: StorageTerms,
+  payFrom: string,
+  date: string
+): { periods: number; cost: number } {
+  if (date < payFrom) {
+    return { periods: 0, cost: 0 }
+  }
+
+  let periods: number
+
+  if (terms.period === 'week') {
+    periods = Math.floor((dayNumber(date) - dayNumber(payFrom)) / 7) + 1
+  } else {
+    const [py, pm, pd] = payFrom.split('-').map(Number)
+    const [y, m, d] = date.split('-').map(Number)
+
+    periods = (y - py) * 12 + (m - pm) + (d >= pd ? 1 : 0)
+  }
+
+  return { periods, cost: periods * terms.cost }
+}
+
+/** Monday of the ISO week of a date, as a day number */
+function isoMonday(date: string) {
+  const day = dayNumber(date)
+  const weekday = (new Date(day * DAY_MS).getUTCDay() + 6) % 7
+
+  return day - weekday
+}
+
+export interface StorageSale {
+  date: string
+  week: number // ISO weeks since the week of the delivery date (x axis)
+  price: number
+  periods: number // storage periods paid
+  cost: number // storage paid, EUR per unit
+  net: number // price - cost
+  gain: number // net - price at delivery
+  gainPct: number | null
+}
+
+export interface StorageCampaign {
+  year: number
+  label: string // "2025/26" (or "2025" when the campaign ends the same year)
+  dates: CampaignDates
+  status: 'complete' | 'ongoing' | 'truncated'
+  delivery: StorageSale // first quotation on/after the delivery date
+  sales: StorageSale[] // every quotation from delivery to sellBy
+  best: StorageSale // highest gain (earliest on ties)
+  deadline: StorageSale // last quotation on/before sellBy (forced sale)
+  deadlineGapDays: number // sellBy - last quotation (product not quoted until sellBy)
+}
+
+export interface StorageWeekStats {
+  week: number
+  n: number
+  min: number
+  max: number
+  median: number
+  positive: number // campaigns with gain > 0 if sold this week
+}
+
+export interface StorageAnalysis {
+  campaigns: StorageCampaign[] // most recent first
+  complete: StorageCampaign[] // used for the statistics
+  stats: { [week: number]: StorageWeekStats }
+  payFromWeek: number // weeks from delivery, latest campaign
+  sellByWeek: number
+}
+
+/**
+ * Sell at delivery or store? For every campaign (one per year) compares the
+ * price at delivery with the net price (price - storage paid) of every later
+ * quotation until the sell-by date.
+ *
+ * - Sales happen only on quoted weeks, at the publication date (no fill).
+ * - Delivery price = first quotation on/after the delivery date: products that
+ *   disappear from the list reappear at harvest, possibly after that date.
+ * - Statistics use only complete campaigns: not `ongoing` (sell-by date after
+ *   the latest published observation) nor `truncated` (data start after the
+ *   delivery date).
+ */
+export function computeStorage(
+  points: RawPoint[],
+  terms: StorageTerms,
+  field: PriceField = 'mid'
+): StorageAnalysis {
+  const quoted = points
+    .map(([date, low, high]) => ({
+      date,
+      price: observationValue(low, high, field)
+    }))
+    .filter(o => o.price !== null)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+
+  const campaigns: StorageCampaign[] = []
+
+  if (!quoted.length) {
+    return {
+      campaigns,
+      complete: [],
+      stats: {},
+      payFromWeek: null,
+      sellByWeek: null
+    }
+  }
+
+  const firstDate = quoted[0].date
+  const lastDate = quoted[quoted.length - 1].date
+  const firstYear = +firstDate.slice(0, 4) - 1
+  const lastYear = +lastDate.slice(0, 4)
+
+  for (let year = firstYear; year <= lastYear; year++) {
+    const dates = campaignDates(terms, year)
+    const inCampaign = quoted.filter(
+      o => o.date >= dates.start && o.date <= dates.sellBy
+    )
+
+    if (!inCampaign.length) {
+      continue
+    }
+
+    const origin = isoMonday(dates.start)
+    const deliveryPrice = inCampaign[0].price
+
+    const sales: StorageSale[] = inCampaign.map(o => {
+      const { periods, cost } = storageCost(terms, dates.payFrom, o.date)
+      const net = o.price - cost
+
+      return {
+        date: o.date,
+        week: (isoMonday(o.date) - origin) / 7,
+        price: o.price,
+        periods,
+        cost,
+        net,
+        gain: net - deliveryPrice,
+        gainPct: deliveryPrice
+          ? ((net - deliveryPrice) / deliveryPrice) * 100
+          : null
+      }
+    })
+
+    let best = sales[0]
+
+    for (const sale of sales) {
+      if (sale.gain > best.gain) {
+        best = sale
+      }
+    }
+
+    const deadline = sales[sales.length - 1]
+    const endYear = +dates.sellBy.slice(0, 4)
+
+    campaigns.push({
+      year,
+      label:
+        endYear === year
+          ? `${year}`
+          : `${year}/${(endYear % 100).toString().padStart(2, '0')}`,
+      dates,
+      status:
+        firstDate > dates.start
+          ? 'truncated'
+          : lastDate < dates.sellBy
+            ? 'ongoing'
+            : 'complete',
+      delivery: sales[0],
+      sales,
+      best,
+      deadline,
+      deadlineGapDays: dayNumber(dates.sellBy) - dayNumber(deadline.date)
+    })
+  }
+
+  campaigns.reverse()
+
+  const complete = campaigns.filter(c => c.status === 'complete')
+  const stats: StorageAnalysis['stats'] = {}
+  const byWeek: { [week: number]: number[] } = {}
+
+  for (const campaign of complete) {
+    for (const sale of campaign.sales) {
+      if (!byWeek[sale.week]) {
+        byWeek[sale.week] = []
+      }
+
+      byWeek[sale.week].push(sale.gain)
+    }
+  }
+
+  for (const week in byWeek) {
+    const values = byWeek[week].sort((a, b) => a - b)
+
+    stats[week] = {
+      week: +week,
+      n: values.length,
+      min: values[0],
+      max: values[values.length - 1],
+      median: quantile(values, 0.5),
+      positive: values.filter(v => v > 0).length
+    }
+  }
+
+  const reference = campaigns.length ? campaigns[0].dates : null
+  const weeksFrom = (date: string) =>
+    reference ? (isoMonday(date) - isoMonday(reference.start)) / 7 : null
+
+  return {
+    campaigns,
+    complete,
+    stats,
+    payFromWeek: reference ? weeksFrom(reference.payFrom) : null,
+    sellByWeek: reference ? weeksFrom(reference.sellBy) : null
+  }
+}
+
+/** Calendar date of a week offset in the latest campaign (axis labels) */
+export function campaignWeekDate(analysis: StorageAnalysis, week: number) {
+  const reference = analysis.campaigns[0].dates.start
+  return dateOfDay(isoMonday(reference) + week * 7)
+}

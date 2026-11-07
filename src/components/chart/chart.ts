@@ -44,7 +44,6 @@ import {
   stripStablePair,
   marketDecimals
 } from '@/services/productsService'
-import audioService from '@/services/audioService'
 import alertService, {
   MarketAlert,
   AlertEvent,
@@ -1665,10 +1664,6 @@ export default class Chart {
         break
 
       case AlertEventType.TRIGGERED:
-        if (store.state.settings.alertSound) {
-          audioService.playOnce(store.state.settings.alertSound)
-        }
-
         if (priceline) {
           api.removePriceLine(priceline)
         }

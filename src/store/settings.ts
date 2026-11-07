@@ -18,7 +18,6 @@ import {
   SlippageMode
 } from '@/types/types'
 import aggregatorService from '@/services/aggregatorService'
-import audioService from '@/services/audioService'
 import { getTimeframeForHuman } from '@/utils/helpers'
 import { isTouchSupported } from '@/utils/touchevent'
 import { getMarketProduct, parseMarket } from '../services/productsService'
@@ -98,14 +97,6 @@ const actions = {
     }
 
     dispatch('updateCSS')
-
-    Vue.nextTick(() => {
-      if (state.useAudio) {
-        audioService.connect()
-      } else {
-        audioService.disconnect()
-      }
-    })
   },
   async setColor(
     { commit, dispatch, state },
@@ -162,7 +153,7 @@ const actions = {
     )
     document.documentElement.style.setProperty(
       '--theme-base-o50',
-      joinRgba([...themeBase.slice(0, 3), 0.50])
+      joinRgba([...themeBase.slice(0, 3), 0.5])
     )
     document.documentElement.style.setProperty(
       '--theme-background-75',
@@ -294,17 +285,6 @@ const actions = {
       joinRgba(getLinearShadeText(sellRgb, 1, null, 0.125))
     )
   },
-  setAudioVolume({ commit, state }, volume: number) {
-    commit('SET_AUDIO_VOLUME', volume)
-
-    audioService.setVolume(volume)
-
-    if (volume && !state.useAudio) {
-      commit('TOGGLE_AUDIO', true)
-    } else if (!volume && state.useAudio) {
-      commit('TOGGLE_AUDIO', false)
-    }
-  },
   saveSearchSelection({ commit }, selection: string[]) {
     const sortedSelection = selection.sort((a, b) => a.localeCompare(b))
 
@@ -418,22 +398,6 @@ const mutations = {
     } else {
       state.sections.splice(index, 1)
     }
-  },
-  TOGGLE_AUDIO(state, value) {
-    state.useAudio = value ? true : false
-
-    if (state.useAudio) {
-      audioService.connect()
-    } else {
-      audioService.disconnect()
-    }
-  },
-  SET_AUDIO_VOLUME(state, value) {
-    state.audioVolume = value
-  },
-  SET_AUDIO_FILTER(state, { id, value }: { id: string; value: boolean }) {
-    state.audioFilters[id] = value
-    audioService.reconnect()
   },
   SET_BACKGROUND_COLOR(state, value) {
     state.backgroundColor = value

@@ -144,15 +144,6 @@
     </ToggableSection>
 
     <ToggableSection
-      id="settings-audio"
-      title="Audio"
-      description="main volume"
-      inset
-    >
-      <audio-settings />
-    </ToggableSection>
-
-    <ToggableSection
       id="settings-colors"
       title="Colors"
       description="background, buy/sell color"
@@ -292,7 +283,6 @@ import Dialog from '@/components/framework/Dialog.vue'
 import Exchange from './Exchange.vue'
 import DonoDropdown from './DonoDropdown.vue'
 import dialogService from '../../services/dialogService'
-import AudioSettings from './AudioSettings.vue'
 import OtherSettings from './OtherSettings.vue'
 import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
 import ToggableSection from '@/components/framework/ToggableSection.vue'
@@ -309,7 +299,6 @@ export default {
     // eslint-disable-next-line vue/no-reserved-component-names
     Dialog,
     Exchange,
-    AudioSettings,
     OtherSettings,
     DonoDropdown,
     ColorPickerControl,

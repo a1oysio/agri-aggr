@@ -18,14 +18,12 @@ enum StaticPaneType {
 }
 
 export enum PaneType {
-  trades = 'trades',
   chart = 'chart',
   stats = 'stats',
   counters = 'counters',
   prices = 'prices',
   website = 'website',
-  alerts = 'alerts',
-  'trades-list' = 'trades-lite'
+  alerts = 'alerts'
 }
 
 export type MarketsListeners = { [market: string]: ListenedProduct }

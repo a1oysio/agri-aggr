@@ -21,7 +21,7 @@
     "HighPassFilter": true,
     "LowPassFilter": false
   },
-  "sections": ["settings-workspaces", "settings-trades", "timeframe-minutes"],
+  "sections": ["settings-workspaces", "timeframe-minutes"],
   "searchTypes": {
     "recentSearches": true,
     "historical": true,

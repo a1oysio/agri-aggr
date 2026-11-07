@@ -41,26 +41,6 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
-          @click="addPane('trades')"
-        >
-          <div>
-            <div>Trades</div>
-            <div class="dropdown-item__subtitle">Legacy trades feed</div>
-          </div>
-          <i class="icon-plus" />
-        </button>
-        <button
-          class="dropdown-item dropdown-item--space-between"
-          @click="addPane('trades-lite')"
-        >
-          <div>
-            <div>Trades <span>LITE ⚡️</span></div>
-            <div class="dropdown-item__subtitle">Minimal but faster</div>
-          </div>
-          <i class="icon-plus" />
-        </button>
-        <button
-          class="dropdown-item dropdown-item--space-between"
           @click="addPane('prices')"
         >
           <div>

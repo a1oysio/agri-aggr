@@ -52,12 +52,10 @@ import { GridItem } from '@/utils/grid'
     GridLayout: VueGridLayout.GridLayout,
     GridItem: VueGridLayout.GridItem,
     Chart: () => import('@/components/chart/Chart.vue'),
-    Trades: () => import('@/components/trades/Trades.vue'),
     Stats: () => import('@/components/stats/Stats.vue'),
     Counters: () => import('@/components/counters/Counters.vue'),
     Prices: () => import('@/components/prices/Prices.vue'),
     Website: () => import('@/components/website/Website.vue'),
-    TradesLite: () => import('@/components/trades/TradesLite.vue'),
     Alerts: () => import('@/components/alerts/Alerts.vue')
   }
 })

@@ -1,7 +1,10 @@
 import { Workspace } from '@/types/types'
 import { IDBPDatabase, IDBPTransaction } from 'idb'
 import { AggrDB } from './workspacesService'
-import { Threshold, TradesPaneState } from '@/store/panesSettings/trades'
+// the trades pane was removed (agri fork): these migrations only touch
+// legacy workspaces, whose trades panes are dropped at boot anyway
+type Threshold = any
+type TradesPaneState = any
 import { getMarketProduct, parseMarket } from './productsService'
 import { MarketAlert } from './alertService'
 

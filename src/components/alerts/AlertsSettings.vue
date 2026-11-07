@@ -60,30 +60,6 @@
           <div on="1 CLICK ⚡️" off="ALT+CLICK"></div>
         </label>
       </div>
-      <div class="form-group mt16 mb16">
-        <label for="audio-assistant-source"
-          ><i class="icon-music-note mr4"></i> Alert sound</label
-        >
-        <button class="btn -file -blue -cases">
-          <i class="icon-upload mr8"></i> {{ displayAlertSound || 'Browse' }}
-          <i
-            v-if="alertSound"
-            class="icon-volume-high mr8 btn__suffix"
-            @click.stop.prevent="playAlertSound"
-          ></i>
-          <i
-            v-if="alertSound"
-            class="icon-cross mr8 btn__suffix"
-            @click.stop.prevent="removeAlertSound"
-          ></i>
-          <input
-            type="file"
-            class="input-file"
-            accept="audio/*"
-            @change="handleAlertSoundFile"
-          />
-        </button>
-      </div>
     </div>
 
     <template #off>
@@ -113,9 +89,6 @@ import DropdownButton from '@/components/framework/DropdownButton.vue'
 import ToggableGroup from '@/components/framework/ToggableGroup.vue'
 import ColorPickerControl from '@/components/framework/picker/ColorPickerControl.vue'
 
-import audioService from '@/services/audioService'
-import importService from '@/services/importService'
-
 let notificationsPermission
 
 @Component({
@@ -132,10 +105,6 @@ export default class AlertsSettings extends Vue {
     'notifications-grant': 'Enable notifications for this site in your browser.'
   }
   notificationsPermissionState = 'granted'
-
-  get alertSound() {
-    return this.$store.state.settings.alertSound
-  }
 
   get alerts() {
     return this.$store.state.settings.alerts
@@ -155,20 +124,6 @@ export default class AlertsSettings extends Vue {
 
   get alertsClick() {
     return this.$store.state.settings.alertsClick
-  }
-
-  get displayAlertSound() {
-    const id = this.alertSound
-
-    if (!id) {
-      return null
-    }
-
-    if (id.length <= 14) {
-      return id
-    } else {
-      return id.slice(0, 6) + '..' + id.substr(-6)
-    }
   }
 
   created() {
@@ -230,52 +185,6 @@ export default class AlertsSettings extends Vue {
 
     event.target.checked = checked
     this.$store.commit('settings/TOGGLE_ALERTS', checked)
-  }
-
-  async handleAlertSoundFile(event) {
-    const file = event.target.files[0]
-
-    if (!file) {
-      return
-    }
-
-    try {
-      await importService.importSound(file)
-
-      this.$store.commit('settings/SET_ALERT_SOUND', file.name)
-
-      audioService.playOnce(file.name)
-    } catch (error) {
-      this.$store.dispatch('app/showNotice', {
-        title: error.message,
-        type: 'error'
-      })
-      return
-    }
-  }
-
-  removeAlertSound() {
-    if (!this.alertSound) {
-      return
-    }
-
-    this.$store.commit('settings/SET_ALERT_SOUND', null)
-  }
-
-  async playAlertSound() {
-    if (!this.alertSound) {
-      return
-    }
-
-    try {
-      await audioService.playOnce(this.alertSound, 3000)
-    } catch (error) {
-      console.error(error)
-      this.$store.dispatch('app/showNotice', {
-        type: 'error',
-        title: `Failed to play ${this.alertSound}`
-      })
-    }
   }
 }
 </script>

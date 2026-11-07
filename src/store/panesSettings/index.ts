@@ -4,6 +4,7 @@ import prices from './prices'
 import counters from './counters'
 import website from './website'
 import alerts from './alerts'
+import monthlyReturns from './monthlyReturns'
 
 export default {
   chart,
@@ -11,5 +12,6 @@ export default {
   prices,
   counters,
   website,
-  alerts
+  alerts,
+  'monthly-returns': monthlyReturns
 }

@@ -10,6 +10,14 @@
       "markets": [
         "VERONA:4"
       ]
+    },
+    "monthly-returns": {
+      "id": "monthly-returns",
+      "name": "",
+      "type": "monthly-returns",
+      "markets": [
+        "VERONA:4"
+      ]
     }
   },
   "marketsListeners": {},

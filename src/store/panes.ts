@@ -23,7 +23,8 @@ export enum PaneType {
   counters = 'counters',
   prices = 'prices',
   website = 'website',
-  alerts = 'alerts'
+  alerts = 'alerts',
+  'monthly-returns' = 'monthly-returns'
 }
 
 export type MarketsListeners = { [market: string]: ListenedProduct }
@@ -45,9 +46,15 @@ export interface PanesState {
   syncedWithParentFrame: string[]
 }
 
-const layoutDesktop = [{ i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 24 }]
+const layoutDesktop = [
+  { i: 'chart', type: 'chart', x: 0, y: 0, w: 15, h: 24 },
+  { i: 'monthly-returns', type: 'monthly-returns', x: 15, y: 0, w: 9, h: 24 }
+]
 
-const layoutMobile = [{ i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 24 }]
+const layoutMobile = [
+  { i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 14 },
+  { i: 'monthly-returns', type: 'monthly-returns', x: 0, y: 14, w: 24, h: 10 }
+]
 
 const state: PanesState = JSON.parse(JSON.stringify(defaultPanes))
 

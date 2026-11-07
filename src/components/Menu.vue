@@ -41,6 +41,18 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
+          @click="addPane('monthly-returns')"
+        >
+          <div>
+            <div>Variazioni mensili</div>
+            <div class="dropdown-item__subtitle">
+              % prima → ultima settimana del mese, per anno
+            </div>
+          </div>
+          <i class="icon-plus" />
+        </button>
+        <button
+          class="dropdown-item dropdown-item--space-between"
           @click="addPane('prices')"
         >
           <div>

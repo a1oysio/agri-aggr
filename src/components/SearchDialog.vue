@@ -52,7 +52,7 @@
     </p>
 
     <p v-if="singleSelection" class="text-muted search-dialog__hint">
-      Un grafico mostra un solo prodotto: i prezzi di prodotti diversi non
+      Questo panel mostra un solo prodotto: i prezzi di prodotti diversi non
       vengono mai mediati né sommati.
     </p>
 
@@ -202,9 +202,12 @@ export default {
       return this.$store.getters['panes/getName'](this.targetPaneId)
     },
     singleSelection() {
+      // panes showing one product (never averaged with another one)
       return (
         this.targetPaneId &&
-        this.$store.state.panes.panes[this.targetPaneId].type === 'chart'
+        ['chart', 'monthly-returns'].indexOf(
+          this.$store.state.panes.panes[this.targetPaneId].type
+        ) !== -1
       )
     },
     enabledBorse(): string[] {

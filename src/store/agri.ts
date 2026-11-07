@@ -57,6 +57,17 @@ const state = {
   meta: {}
 } as AgriState
 
+export interface AgriSeries {
+  market: string
+  name: string
+  unit: string
+  kind: 'prices' | 'averages'
+  points: [string, number | null, number | null][]
+}
+
+// raw series cache (not reactive, not persisted); cleared on catalog reload
+const seriesCache: { [key: string]: Promise<AgriSeries> } = {}
+
 async function getJson(path: string) {
   const response = await fetch(getApiUrl(path))
 
@@ -87,8 +98,27 @@ const actions = {
   async boot({ dispatch }) {
     await dispatch('load')
   },
+  /**
+   * Raw series [[date, low, high], ...] of a market (null = not published)
+   */
+  fetchSeries(_context, market: string): Promise<AgriSeries> {
+    if (!seriesCache[market]) {
+      seriesCache[market] = getJson(
+        'agri/series/' + encodeURIComponent(market)
+      ).catch(error => {
+        delete seriesCache[market]
+        throw error
+      })
+    }
+
+    return seriesCache[market]
+  },
   async load({ commit }) {
     commit('SET_STATUS', 'loading')
+
+    for (const key in seriesCache) {
+      delete seriesCache[key]
+    }
 
     try {
       const [catalog, meta] = await Promise.all([

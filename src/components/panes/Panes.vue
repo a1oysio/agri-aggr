@@ -56,7 +56,9 @@ import { GridItem } from '@/utils/grid'
     Counters: () => import('@/components/counters/Counters.vue'),
     Prices: () => import('@/components/prices/Prices.vue'),
     Website: () => import('@/components/website/Website.vue'),
-    Alerts: () => import('@/components/alerts/Alerts.vue')
+    Alerts: () => import('@/components/alerts/Alerts.vue'),
+    MonthlyReturns: () =>
+      import('@/components/monthlyReturns/MonthlyReturns.vue')
   }
 })
 export default class Panes extends Vue {

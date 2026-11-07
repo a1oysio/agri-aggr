@@ -54,12 +54,16 @@ const layoutMobile = [{ i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 24 }]
 const state: PanesState = JSON.parse(JSON.stringify(defaultPanes))
 
 const getters = {
-  getName: state => (id: string) => {
+  getName: (state, getters, rootState) => (id: string) => {
     const name = state.panes[id].name
     const market = state.marketsListeners[state.panes[id].markets[0]]
+    const product =
+      rootState.agri && rootState.agri.products[state.panes[id].markets[0]]
 
     if (name) {
       return name.trim()
+    } else if (product) {
+      return product.name
     } else if (market) {
       return market.local
     } else {

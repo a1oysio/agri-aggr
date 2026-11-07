@@ -2444,8 +2444,13 @@ export default class Chart {
     const visibleRange = this.getVisibleRange() as TimeRange
 
     let rangeToFetch
+    const agriRange = !range && !alreadyHasData ? this.getAgriRange() : null
 
-    if (!range) {
+    if (agriRange) {
+      // agri history is small (weekly, < 1500 bars): load all of it at once,
+      // anchored on the catalog dates (a product may have stopped years ago)
+      rangeToFetch = agriRange
+    } else if (!range) {
       let rightTime
 
       if (alreadyHasData) {
@@ -2512,7 +2517,13 @@ export default class Chart {
         timeframe,
         this.historicalMarkets
       )
-      .then(results => this.onHistorical(results))
+      .then(results => {
+        this.onHistorical(results)
+
+        if (agriRange) {
+          this.hasReachedEnd = true
+        }
+      })
       .catch(err => {
         console.error(err)
 
@@ -2529,6 +2540,33 @@ export default class Chart {
           )
         }, 200)
       })
+  }
+
+  /**
+   * Whole history range (seconds) of the agri markets of this chart,
+   * from the catalog first/last dates. Null if not only agri markets or
+   * catalog not loaded.
+   */
+  getAgriRange(): TimeRange {
+    if (!this.historicalMarkets.every(isAgriMarket)) {
+      return null
+    }
+
+    let from = Infinity
+    let to = -Infinity
+
+    for (const market of this.historicalMarkets) {
+      const product = store.state.agri.products[market]
+
+      if (!product) {
+        return null
+      }
+
+      from = Math.min(from, Date.parse(product.first + 'T00:00:00Z') / 1000)
+      to = Math.max(to, Date.parse(product.last + 'T00:00:00Z') / 1000)
+    }
+
+    return { from, to }
   }
 
   /**
@@ -2553,6 +2591,11 @@ export default class Chart {
   }
 
   async fetchMore(visibleLogicalRange) {
+    if (!visibleLogicalRange) {
+      // empty chart
+      return
+    }
+
     const logicalRangeId = `${visibleLogicalRange.from},${visibleLogicalRange.to}`
 
     if (this.isLoading) {

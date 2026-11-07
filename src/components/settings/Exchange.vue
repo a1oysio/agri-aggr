@@ -4,15 +4,27 @@
     :class="{
       '-active': active,
       '-enabled': !settings.disabled,
-      '-expanded': expanded
+      '-expanded': expanded,
+      '-locked': locked
     }"
   >
-    <div class="settings-exchange__header" @click="toggleExchange">
+    <div
+      class="settings-exchange__header"
+      @click="toggleExchange"
+      v-tippy
+      :title="
+        locked
+          ? 'Condizioni di riuso dei dati non verificate: borsa non attivabile'
+          : settings.disabled
+            ? 'Attiva la borsa'
+            : 'Disattiva la borsa'
+      "
+    >
       <div class="settings-exchange__name">
-        <i :class="'icon-' + name"></i>
+        <i v-if="locked" class="icon-locked"></i>
         <span class="ml4">{{ name }}</span>
       </div>
-      <div v-if="markets.length" class="settings-exchange__controls">
+      <div class="settings-exchange__controls">
         <button
           class="settings-exchange__more btn"
           @click.stop.prevent="expanded = !expanded"
@@ -22,11 +34,34 @@
       </div>
     </div>
     <div class="settings-exchange__detail" v-if="expanded">
-      <div class="form-group" v-if="markets.length">
-        <div>
-          <div v-for="market in markets" :key="market.id" class="d-flex">
-            <div class="-fill -center">{{ market.pair }}</div>
+      <div class="form-group">
+        <p v-if="locked" class="mt0">
+          Condizioni di riuso non verificate: per attivarla serve
+          <code>VITE_APP_ENABLE_BOLOGNA=true</code> nel frontend e
+          <code>enableBologna: true</code> sul server.
+        </p>
+        <template v-if="meta">
+          <div v-if="meta.exchange.publisher">
+            {{ meta.exchange.publisher }}
           </div>
+          <div>Licenza: {{ meta.exchange.license || 'non indicata' }}</div>
+          <div>
+            Dati aggiornati al {{ formatDate(meta.meta.generated_at) }},
+            bollettino n. {{ meta.meta.last_issue_number }}
+          </div>
+          <a
+            v-if="meta.exchange.source_url"
+            :href="meta.exchange.source_url"
+            target="_blank"
+            rel="noopener"
+            >Fonte</a
+          >
+        </template>
+      </div>
+      <div class="form-group" v-if="markets.length">
+        <label>Prodotti in uso</label>
+        <div v-for="market in markets" :key="market.id" class="d-flex">
+          <div class="-fill">{{ productName(market.id) }}</div>
         </div>
       </div>
     </div>
@@ -35,22 +70,30 @@
 
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator'
-import Slider from '@/components/framework/picker/Slider.vue'
-import { formatAmount } from '@/services/productsService'
+import { isExchangeLocked } from '@/store/exchanges'
 
 @Component({
   name: 'Exchange',
-  components: {
-    Slider
-  },
   props: ['id']
 })
 export default class Exchange extends Vue {
   id: string
   expanded = false
 
+  get meta() {
+    return this.$store.state.agri.meta[this.id.toLowerCase()] || null
+  }
+
   get name() {
-    return this.id.replace(/[\W_]+/g, ' ')
+    if (this.meta && this.meta.exchange && this.meta.exchange.name) {
+      return this.meta.exchange.name
+    }
+
+    return 'Borsa Merci di ' + this.id[0] + this.id.slice(1).toLowerCase()
+  }
+
+  get locked() {
+    return isExchangeLocked(this.id)
   }
 
   get settings() {
@@ -67,13 +110,30 @@ export default class Exchange extends Vue {
     return this.markets.length
   }
 
-  async toggleExchange() {
-    await this.$store.dispatch('exchanges/toggleExchange', this.id)
-    await this.$store.dispatch('panes/refreshMarketsListeners')
+  productName(market: string) {
+    const product = this.$store.state.agri.products[market]
+
+    return product ? `${product.name} (${product.unit})` : market
   }
 
-  formatAmount(amount) {
-    return formatAmount(amount)
+  formatDate(iso: string) {
+    if (!iso) {
+      return '—'
+    }
+
+    return new Date(iso).toLocaleString('it-IT', {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    })
+  }
+
+  async toggleExchange() {
+    if (this.locked) {
+      return
+    }
+
+    await this.$store.dispatch('exchanges/toggleExchange', this.id)
+    await this.$store.dispatch('panes/refreshMarketsListeners')
   }
 }
 </script>
@@ -84,12 +144,8 @@ export default class Exchange extends Vue {
   transition: all 0.2s $ease-out-expo;
   border-radius: 3px;
   margin-bottom: 8px;
-  flex-basis: calc(50% - 4px);
-  max-width: calc(50% - 4px);
-
-  &:nth-child(odd) {
-    margin-right: 8px;
-  }
+  flex-basis: 100%;
+  max-width: 100%;
 
   &.-enabled {
     color: var(--theme-color-base);
@@ -100,6 +156,14 @@ export default class Exchange extends Vue {
 
     .settings-exchange__name span:before {
       width: 0%;
+    }
+  }
+
+  &.-locked {
+    opacity: 0.6;
+
+    .settings-exchange__header {
+      cursor: not-allowed;
     }
   }
 

@@ -12,6 +12,14 @@ export type ExchangesState = { [exchangeId: string]: ExchangeSettings } & {
   _exchanges: string[]
 }
 
+/**
+ * Exchanges that cannot be turned on from the UI
+ * (Bologna: reuse conditions not verified, see VITE_APP_ENABLE_BOLOGNA)
+ */
+export function isExchangeLocked(id: string) {
+  return id === 'BOLOGNA' && import.meta.env.VITE_APP_ENABLE_BOLOGNA !== 'true'
+}
+
 export const supportedExchanges = import.meta.env.VITE_APP_EXCHANGES.split(
   ','
 ).map(id => id.toUpperCase())
@@ -19,12 +27,7 @@ export const supportedExchanges = import.meta.env.VITE_APP_EXCHANGES.split(
 const state = supportedExchanges.reduce(
   (exchangesState: ExchangesState, id: string) => {
     exchangesState[id] = {
-      disabled:
-        /CRYPTOCOM|BITMART|HITBTC|MEXC|ASTER|PHEMEX|BINANCE_US|GATEIO/.test(
-          id
-        ) ||
-        // Bologna reuse conditions are not verified: off unless explicitly enabled
-        (id === 'BOLOGNA' && import.meta.env.VITE_APP_ENABLE_BOLOGNA !== 'true')
+      disabled: isExchangeLocked(id)
     }
 
     return exchangesState
@@ -61,11 +64,20 @@ const actions = {
         continue
       }
 
+      if (isExchangeLocked(id)) {
+        // a stored workspace may have it enabled
+        state[id].disabled = true
+      }
+
       state._exchanges.push(id)
       rootState.app.activeExchanges[id] = !state[id].disabled
     }
   },
   async toggleExchange({ commit, state, dispatch }, id: string) {
+    if (isExchangeLocked(id)) {
+      return
+    }
+
     commit('TOGGLE_EXCHANGE', id)
 
     if (state[id].disabled) {

@@ -27,39 +27,10 @@ process.env.VITE_APP_BUILD_DATE =
   ' ' +
   date.toLocaleString('en-US', { month: 'short' }).toLowerCase()
 
-process.env.VITE_APP_EXCHANGES = [
-  // agricultural exchanges (historical only, served by aggr-server "agri")
-  'VERONA',
-  'BOLOGNA',
-  'AGGR',
-  'ASTER',
-  'BITMEX',
-  'BINANCE_FUTURES',
-  'BINANCE_US',
-  'KRAKEN',
-  'HUOBI',
-  'BINANCE',
-  'BITFINEX',
-  'BITSTAMP',
-  'COINBASE',
-  'HITBTC',
-  'OKEX',
-  'POLONIEX',
-  'DERIBIT',
-  'BYBIT',
-  'PHEMEX',
-  'DYDX',
-  'MEXC',
-  'MEXC_FUTURES',
-  'KUCOIN',
-  'BITGET',
-  'BITUNIX',
-  'GATEIO',
-  'CRYPTOCOM',
-  'BITMART',
-  'HYPERLIQUID',
-  'WHITEBIT'
-]
+// agricultural exchanges (historical only, served by aggr-server "agri").
+// Crypto exchanges were removed; the exchange on/off mechanism is kept to
+// pick the borsa.
+process.env.VITE_APP_EXCHANGES = ['VERONA', 'BOLOGNA']
 
 export default defineConfig(({ mode }) => {
   const env = {

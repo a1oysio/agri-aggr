@@ -6,6 +6,7 @@ import app, { AppState } from './app'
 import settings, { SettingsState } from './settings'
 import exchanges, { ExchangesState } from './exchanges'
 import panes, { PanesState } from './panes'
+import agri, { AgriState } from './agri'
 import { Workspace } from '@/types/types'
 import { resolvePairs } from '../services/productsService'
 import panesSettings from './panesSettings'
@@ -21,6 +22,7 @@ export interface ModulesState {
   settings: SettingsState
   panes: PanesState
   exchanges: ExchangesState
+  agri: AgriState
 }
 
 const store = new Vuex.Store({} as StoreOptions<ModulesState>)
@@ -28,7 +30,8 @@ const modules = {
   app,
   settings,
   exchanges,
-  panes
+  panes,
+  agri
 } as AppModuleTree<ModulesState>
 
 store.subscribe((mutation, state: any) => {
@@ -47,6 +50,10 @@ export async function boot(workspace?: Workspace, pairsFromURL?: string[]) {
   console.info(`loading core module`)
   await registerModule('app', modules['app'])
   await store.dispatch('app/boot')
+
+  console.info(`loading agri catalog`)
+  await registerModule('agri', modules['agri'])
+  await store.dispatch('agri/boot')
 
   console.info(`setting up workspace`)
   await registerModule('settings', modules['settings'])

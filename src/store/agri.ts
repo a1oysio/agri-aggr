@@ -142,6 +142,30 @@ const actions = {
     )
   },
   /**
+   * Rows of the last `weeks` weeks before the last quotation of each market
+   * (/agri/recent), requested in chunks of 400 markets
+   */
+  async fetchRecent(
+    _context,
+    { markets, weeks = 53 }: { markets: string[]; weeks?: number }
+  ): Promise<{ [market: string]: [string, number | null, number | null][] }> {
+    const output = {}
+
+    for (let i = 0; i < markets.length; i += 400) {
+      const chunk = markets.slice(i, i + 400)
+
+      Object.assign(
+        output,
+        await getJson(
+          `agri/recent?weeks=${weeks}&markets=` +
+            chunk.map(encodeURIComponent).join(',')
+        )
+      )
+    }
+
+    return output
+  },
+  /**
    * Raw series [[date, low, high], ...] of a market (null = not published)
    */
   fetchSeries(_context, market: string): Promise<AgriSeries> {

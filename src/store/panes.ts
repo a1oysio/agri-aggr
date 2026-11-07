@@ -14,7 +14,8 @@ import dialogService from '@/services/dialogService'
 
 enum StaticPaneType {
   website = 'website',
-  alerts = 'alerts'
+  alerts = 'alerts',
+  'market-map' = 'market-map'
 }
 
 export enum PaneType {
@@ -27,7 +28,8 @@ export enum PaneType {
   'monthly-returns' = 'monthly-returns',
   watchlist = 'watchlist',
   seasonality = 'seasonality',
-  'storage-analysis' = 'storage-analysis'
+  'storage-analysis' = 'storage-analysis',
+  'market-map' = 'market-map'
 }
 
 export type MarketsListeners = { [market: string]: ListenedProduct }

@@ -8,6 +8,7 @@ import {
   computeQuoteChange,
   computeSeasonality,
   computeStorage,
+  computeLagChanges,
   campaignDates,
   isValidMonthDay,
   storageCost,
@@ -391,5 +392,47 @@ describe.skipIf(!existsSync(REAL))('real data VERONA:73 storage', () => {
       )
     )
     expect(campaign.status).toBe('complete')
+  })
+})
+
+describe('computeLagChanges', () => {
+  const points: RawPoint[] = [
+    ['2024-02-05', 200, 200], // 52 weeks before 2025-02-03
+    ['2024-11-04', 230, 230], // 13 weeks before
+    ['2025-01-06', 240, 242], // 4 weeks before
+    ['2025-01-27', null, null], // 1 week before: not quoted
+    ['2025-02-03', 260, 264]
+  ]
+
+  test('exact ISO week, never a nearby one', () => {
+    const result = computeLagChanges(points)
+
+    expect(result.last).toEqual({ date: '2025-02-03', value: 262 })
+    expect(result.changes.map(c => c.weeks)).toEqual([1, 4, 13, 52])
+    expect(result.changes[0]).toMatchObject({
+      weekOf: '2025-01-27',
+      reference: null,
+      pct: null
+    })
+    expect(result.changes[1].reference).toEqual({
+      date: '2025-01-06',
+      value: 241
+    })
+    expect(result.changes[1].abs).toBe(21)
+    expect(result.changes[2].pct).toBeCloseTo((262 / 230 - 1) * 100, 10)
+    expect(result.changes[3].reference.date).toBe('2024-02-05')
+  })
+
+  test('Bologna thursday dates fall in the same ISO weeks', () => {
+    const result = computeLagChanges([
+      ['2025-01-02', 100, 110],
+      ['2025-01-09', 110, 120]
+    ])
+    expect(result.changes[0].reference.date).toBe('2025-01-02')
+    expect(result.changes[0].weekOf).toBe('2024-12-30')
+  })
+
+  test('never quoted', () => {
+    expect(computeLagChanges([['2025-01-06', null, null]])).toBe(null)
   })
 })

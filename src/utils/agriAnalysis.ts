@@ -713,3 +713,71 @@ export function campaignWeekDate(analysis: StorageAnalysis, week: number) {
   const reference = analysis.campaigns[0].dates.start
   return dateOfDay(isoMonday(reference) + week * 7)
 }
+
+export const MAP_LAGS = [1, 4, 13, 52]
+
+export interface LagChange {
+  weeks: number
+  weekOf: string // monday of the ISO week compared (YYYY-MM-DD)
+  reference: Observation | null // quotation of that ISO week, null if none
+  abs: number | null
+  pct: number | null
+}
+
+export interface ProductChanges {
+  last: Observation
+  changes: LagChange[]
+}
+
+/**
+ * Changes of the last quoted price vs the quotation of the ISO week exactly
+ * `weeks` weeks before (one per ISO week at most). If that week is not quoted
+ * the change is null: never compared with a nearby week.
+ */
+export function computeLagChanges(
+  points: RawPoint[],
+  field: PriceField = 'mid',
+  lags: number[] = MAP_LAGS
+): ProductChanges | null {
+  const byMonday: { [day: number]: Observation } = {}
+  let last: Observation = null
+
+  for (const [date, low, high] of points) {
+    const value = observationValue(low, high, field)
+
+    if (value === null) {
+      continue
+    }
+
+    byMonday[isoMonday(date)] = { date, value }
+
+    if (!last || date > last.date) {
+      last = { date, value }
+    }
+  }
+
+  if (!last) {
+    return null
+  }
+
+  const lastMonday = isoMonday(last.date)
+
+  return {
+    last,
+    changes: lags.map(weeks => {
+      const monday = lastMonday - weeks * 7
+      const reference = byMonday[monday] || null
+
+      return {
+        weeks,
+        weekOf: dateOfDay(monday),
+        reference,
+        abs: reference ? last.value - reference.value : null,
+        pct:
+          reference && reference.value !== 0
+            ? (last.value / reference.value - 1) * 100
+            : null
+      }
+    })
+  }
+}

@@ -62,7 +62,8 @@ import { GridItem } from '@/utils/grid'
       import('@/components/monthlyReturns/MonthlyReturns.vue'),
     Seasonality: () => import('@/components/seasonality/Seasonality.vue'),
     StorageAnalysis: () =>
-      import('@/components/storageAnalysis/StorageAnalysis.vue')
+      import('@/components/storageAnalysis/StorageAnalysis.vue'),
+    MarketMap: () => import('@/components/marketMap/MarketMap.vue')
   }
 })
 export default class Panes extends Vue {

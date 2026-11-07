@@ -77,6 +77,18 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
+          @click="addPane('market-map')"
+        >
+          <div>
+            <div>Mappa del listino</div>
+            <div class="dropdown-item__subtitle">
+              Variazioni a 1, 4, 13 e 52 settimane di un comparto
+            </div>
+          </div>
+          <i class="icon-plus" />
+        </button>
+        <button
+          class="dropdown-item dropdown-item--space-between"
           @click="addPane('watchlist')"
         >
           <div>

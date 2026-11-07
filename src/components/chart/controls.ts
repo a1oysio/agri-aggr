@@ -244,6 +244,10 @@ export default class ChartControl {
           this.unbindLegend(mutation.payload)
           this.chart.removeIndicator(mutation.payload)
           break
+        case this.chart.paneId + '/TOGGLE_MARKET_PROFILE':
+        case this.chart.paneId + '/SET_MARKET_PROFILE_OPTION':
+          this.chart.refreshMarketProfile()
+          break
         case this.chart.paneId + '/TOGGLE_FILL_GAPS_WITH_EMPTY':
           this.chart.toggleFillGapsWithEmpty()
           break

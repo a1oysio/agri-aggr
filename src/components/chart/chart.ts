@@ -72,6 +72,7 @@ import {
 } from 'lightweight-charts'
 import { Trade } from '@/types/types'
 import ChartControl from './controls'
+import MarketProfile from './marketProfile'
 import grouping from './grouping'
 import {
   build,
@@ -104,6 +105,7 @@ export default class Chart {
 
   chartCache: ChartCache
   chartControl: ChartControl
+  marketProfile: MarketProfile
   chartInstance: IChartApi
   chartElement: HTMLElement
   loadedIndicators: LoadedIndicator[] = []
@@ -325,6 +327,24 @@ export default class Chart {
       this.chartControl = new ChartControl(this)
     }
     this.chartControl.bindEvents()
+    this.refreshMarketProfile()
+  }
+
+  /**
+   * create / destroy / recompute the price profile overlay from pane settings
+   */
+  refreshMarketProfile() {
+    const settings = (store.state[this.paneId] as ChartPaneState).marketProfile
+    const enabled = !!(settings && settings.enabled && this.chartInstance)
+
+    if (enabled && !this.marketProfile) {
+      this.marketProfile = new MarketProfile(this)
+    } else if (!enabled && this.marketProfile) {
+      this.marketProfile.destroy()
+      this.marketProfile = null
+    } else if (this.marketProfile) {
+      this.marketProfile.invalidate()
+    }
   }
 
   /**
@@ -334,6 +354,11 @@ export default class Chart {
     console.log(`[chart/${this.paneId}/controller] remove chart`)
 
     this.chartControl.unbindEvents()
+
+    if (this.marketProfile) {
+      this.marketProfile.destroy()
+      this.marketProfile = null
+    }
 
     this.priceScales.splice(0, this.priceScales.length)
 

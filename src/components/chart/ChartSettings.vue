@@ -219,6 +219,84 @@
       </div>
     </div>
     <div class="divider" />
+    <div class="form-group mb8">
+      <label>Market profile</label>
+      <p class="help-text mt0 mb8">
+        Conteggio, per fascia di prezzo, delle barre visibili (al raggruppamento
+        scelto) la cui forchetta min–max tocca la fascia. Non ci sono volumi:
+        non è un volume profile. I periodi non quotati non contano.
+      </p>
+      <div class="form-group column">
+        <label
+          class="checkbox-control"
+          @change="$store.commit(paneId + '/TOGGLE_MARKET_PROFILE')"
+        >
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="marketProfile.enabled"
+          />
+          <div></div>
+          <span>Mostra market profile</span>
+        </label>
+        <label
+          class="checkbox-control mt8"
+          @change="
+            setMarketProfileOption('showCounts', !marketProfile.showCounts)
+          "
+        >
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="marketProfile.showCounts"
+          />
+          <div></div>
+          <span>Mostra conteggi</span>
+        </label>
+      </div>
+      <div class="form-group mt8">
+        <label>Ampiezza fascia (vuoto = automatica)</label>
+        <input
+          type="number"
+          class="form-control"
+          min="0"
+          step="any"
+          placeholder="automatica"
+          :value="marketProfile.binSize"
+          @change="
+            setMarketProfileOption(
+              'binSize',
+              $event.target.value > 0 ? +$event.target.value : null
+            )
+          "
+        />
+      </div>
+      <div class="form-group mt8">
+        <label
+          >Larghezza massima ({{ marketProfile.width }}% del grafico)</label
+        >
+        <slider
+          :min="5"
+          :max="80"
+          :step="1"
+          :value="marketProfile.width"
+          @input="setMarketProfileOption('width', $event)"
+        ></slider>
+      </div>
+      <div class="form-group mt8">
+        <label
+          >Area valore ({{ marketProfile.valueArea }}% del conteggio)</label
+        >
+        <slider
+          :min="10"
+          :max="100"
+          :step="5"
+          :value="marketProfile.valueArea"
+          @input="setMarketProfileOption('valueArea', $event)"
+        ></slider>
+      </div>
+    </div>
+    <div class="divider" />
     <AlertsSettings />
   </div>
 </template>
@@ -253,6 +331,17 @@ export default class ChartSettings extends Vue {
 
   get showLegend() {
     return this.$store.state[this.paneId].showLegend
+  }
+
+  get marketProfile() {
+    return this.$store.state[this.paneId].marketProfile
+  }
+
+  setMarketProfileOption(key: string, value) {
+    this.$store.commit(this.paneId + '/SET_MARKET_PROFILE_OPTION', {
+      key,
+      value
+    })
   }
 
   get fillGapsWithEmpty() {

@@ -8,6 +8,7 @@ import {
   LoadedIndicator,
   MarketsFilters,
   Renderer,
+  ScriptVisibleRange,
   TimeRange
 } from './chart.d'
 
@@ -104,6 +105,7 @@ export default class Chart {
 
   chartCache: ChartCache
   chartControl: ChartControl
+  scriptVisibleRange: ScriptVisibleRange = null
   chartInstance: IChartApi
   chartElement: HTMLElement
   loadedIndicators: LoadedIndicator[] = []
@@ -512,6 +514,82 @@ export default class Chart {
     visibleRange.to -= this.timezoneOffset
 
     return visibleRange
+  }
+
+  /**
+   * Range exposed to indicator scripts as `bar.visibleRange` (local
+   * timestamps, like `time`). first / last are the first and last loaded bars
+   * of the active markets inside the visible time range; before the time
+   * scale has a range they cover every loaded bar.
+   */
+  computeScriptVisibleRange(): ScriptVisibleRange {
+    const timeRange = this.chartInstance
+      ? this.chartInstance.timeScale().getVisibleRange()
+      : null
+    const from = timeRange ? (timeRange.from as number) : null
+    const to = timeRange ? (timeRange.to as number) : null
+
+    let first = null
+    let last = null
+
+    for (const chunk of this.chartCache.chunks) {
+      for (const bar of chunk.bars) {
+        if (!this.marketsFilters[bar.exchange + ':' + bar.pair]) {
+          continue
+        }
+
+        const time = bar.time + this.timezoneOffset
+
+        if ((from !== null && time < from) || (to !== null && time > to)) {
+          continue
+        }
+
+        if (first === null || time < first) {
+          first = time
+        }
+
+        if (last === null || time > last) {
+          last = time
+        }
+      }
+    }
+
+    return { from, to, first, last }
+  }
+
+  /**
+   * Recompute the indicators whose script uses `visibleRange` when the bars
+   * inside the visible range changed (pan / zoom)
+   */
+  refreshVisibleRangeIndicators() {
+    if (!this.chartInstance) {
+      return
+    }
+
+    const indicators = this.loadedIndicators.filter(
+      indicator =>
+        indicator.options.visible !== false &&
+        /\bvisibleRange\b/.test(indicator.script)
+    )
+
+    if (!indicators.length) {
+      return
+    }
+
+    const range = this.computeScriptVisibleRange()
+    const previous = this.scriptVisibleRange
+
+    if (
+      previous &&
+      previous.first === range.first &&
+      previous.last === range.last
+    ) {
+      return
+    }
+
+    for (const indicator of indicators) {
+      this.redrawIndicator(indicator.id)
+    }
   }
 
   /**
@@ -1422,6 +1500,8 @@ export default class Chart {
             bar.time || this.activeRenderer.timestamp,
             indicatorsIds
           )
+          temporaryRenderer.visibleRange = this.scriptVisibleRange =
+            this.computeScriptVisibleRange()
         }
       }
 

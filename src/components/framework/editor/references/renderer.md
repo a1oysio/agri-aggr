@@ -13,6 +13,10 @@ export interface Renderer {
   indicators: { [id: string]: RendererIndicatorData }
   empty?: boolean
   price?: number
+  // bar.visibleRange: local timestamps (same clock as `time`)
+  // first / last = first and last loaded bar inside the visible range.
+  // Scripts using it are recomputed when the visible bars change (pan/zoom)
+  visibleRange?: { from: number; to: number; first: number; last: number }
 }
 
 export interface Bar {

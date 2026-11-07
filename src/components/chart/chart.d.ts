@@ -124,6 +124,18 @@ export interface Renderer {
   series: { [id: string]: IndicatorSeriePoint }
   empty?: boolean
   price?: number
+  visibleRange?: ScriptVisibleRange
+}
+
+/**
+ * Exposed to indicator scripts as `bar.visibleRange` (local timestamps in
+ * seconds, same clock as `time`)
+ */
+export interface ScriptVisibleRange {
+  from: number | null // left edge of the time scale (null = unknown)
+  to: number | null // right edge of the time scale
+  first: number | null // first loaded bar of the active markets inside
+  last: number | null // last loaded bar of the active markets inside
 }
 
 export interface RendererIndicatorData {

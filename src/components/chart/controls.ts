@@ -444,6 +444,9 @@ export default class ChartControl {
       this.chart.savePosition(visibleLogicalRange)
 
       this.chart.fetchMore(visibleLogicalRange)
+
+      // scripts using bar.visibleRange (e.g. market profile)
+      this.chart.refreshVisibleRangeIndicators()
     }, 500) as unknown as number
   }
 
@@ -543,6 +546,16 @@ export default class ChartControl {
 
         // const data = event.seriesPrices.get(api) as any
         const data = event.seriesData.get(api) as any
+
+        if (
+          !data &&
+          indicator.model.plots[j] &&
+          (indicator.model.plots[j].type === 'broken-area' ||
+            indicator.model.plots[j].type === 'brokenarea')
+        ) {
+          // drawing slots (heatmap, market profile): no value per bar
+          continue
+        }
 
         if (text.length) {
           text += '\u00a0|\u00a0'

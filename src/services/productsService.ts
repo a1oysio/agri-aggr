@@ -28,6 +28,21 @@ const EVERYTHING_BINANCE_REGEX = /BINANCE/
 const REVERSE_MATCH_REGEX = /(\w+)[^a-z0-9]/i
 const COMMON_FUTURES_SUFFIX_REGEX = /[HUZ_-]\d{2}/
 const PARSE_MARKET_REGEX = /([^:]*):(.*)/
+
+/**
+ * Agricultural commodity exchanges served by aggr-server (storage "agri").
+ * Their markets (ex: VERONA:4) are historical only: no realtime connection,
+ * no worker exchange.
+ */
+export const AGRI_EXCHANGES = ['VERONA', 'BOLOGNA']
+
+export function isAgriExchange(exchangeId: string) {
+  return AGRI_EXCHANGES.indexOf(exchangeId) !== -1
+}
+
+export function isAgriMarket(market: string) {
+  return isAgriExchange(market.split(':')[0])
+}
 const BITUNIX_PERP_REGEX = /[A-Z]/
 
 const stablecoins = [
@@ -100,6 +115,17 @@ export function requestExchangeProductsData(
   exchangeId: string,
   forceFetch = false
 ) {
+  if (isAgriExchange(exchangeId)) {
+    // product codes come from aggr-server /products (historicalMarkets)
+    const prefix = exchangeId + ':'
+
+    return Promise.resolve(
+      store.state.app.historicalMarkets
+        .filter(market => market.indexOf(prefix) === 0)
+        .map(market => market.slice(prefix.length))
+    )
+  }
+
   if (promisesOfProducts[exchangeId]) {
     console.debug(`[products.${exchangeId}] use promise of products`)
     return promisesOfProducts[exchangeId]
@@ -311,6 +337,20 @@ export function parseMarket(market: string) {
 
 export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
   const id = exchangeId + ':' + symbol
+
+  if (isAgriExchange(exchangeId)) {
+    // one product per market: local is the market id itself, so that two
+    // products are never merged together (different goods / units)
+    return {
+      id,
+      base: symbol,
+      quote: '',
+      pair: symbol,
+      local: id,
+      exchange: exchangeId,
+      type: 'spot'
+    }
+  }
 
   let type = 'spot'
 

@@ -39,7 +39,11 @@ import dialogService from '@/services/dialogService'
 import { ChartPaneState, PriceScaleSettings } from '@/store/panesSettings/chart'
 import aggregatorService from '@/services/aggregatorService'
 import workspacesService from '@/services/workspacesService'
-import { stripStablePair, marketDecimals } from '@/services/productsService'
+import {
+  isAgriMarket,
+  stripStablePair,
+  marketDecimals
+} from '@/services/productsService'
 import audioService from '@/services/audioService'
 import alertService, {
   MarketAlert,
@@ -2451,6 +2455,12 @@ export default class Chart {
           visibleRange.from + store.state.settings.timezoneOffset / 1000
       } else {
         rightTime = Date.now() / 1000
+
+        if (this.historicalMarkets.some(isAgriMarket)) {
+          // agri bulletins can be dated ahead of today (Verona publishes the
+          // list of the coming monday): include the next weeks too
+          rightTime += timeframe * 2
+        }
       }
 
       rangeToFetch = {

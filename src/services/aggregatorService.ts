@@ -10,6 +10,7 @@ import {
   countDecimals,
   marketDecimals,
   getStoredProductsOrFetch,
+  isAgriMarket,
   parseMarket,
   stripStablePair
 } from './productsService'
@@ -167,6 +168,9 @@ class AggregatorService extends EventEmitter {
   }
 
   async connect(markets: string[]): Promise<any> {
+    // agri markets are historical only (no realtime feed)
+    markets = markets.filter(market => !isAgriMarket(market))
+
     if (!markets.length) {
       return
     }
@@ -199,6 +203,8 @@ class AggregatorService extends EventEmitter {
   }
 
   async disconnect(markets: string[]): Promise<any> {
+    markets = markets.filter(market => !isAgriMarket(market))
+
     if (!markets.length) {
       return
     }

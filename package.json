@@ -9,6 +9,7 @@
     "serve": "vite --host",
     "prod": "vue-tsc --noEmit && vite build --dest ./temp && rimraf ./dist && mv ./temp ./dist",
     "build": "vite build",
+    "test": "vitest run",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "clean": "rm -rf node_modules && npm cache clean -f",
@@ -71,6 +72,7 @@
     "vite-plugin-qrcode": "^0.2.2",
     "vite-plugin-vue2-svg": "^0.4.0",
     "vite-svg-loader": "^4.0.0",
+    "vitest": "^0.34.6",
     "vue-prettier": "^0.2.0",
     "vue-tsc": "^1.6.5"
   },

@@ -20,7 +20,11 @@ const state = supportedExchanges.reduce(
   (exchangesState: ExchangesState, id: string) => {
     exchangesState[id] = {
       disabled:
-        /CRYPTOCOM|BITMART|HITBTC|MEXC|ASTER|PHEMEX|BINANCE_US|GATEIO/.test(id)
+        /CRYPTOCOM|BITMART|HITBTC|MEXC|ASTER|PHEMEX|BINANCE_US|GATEIO/.test(
+          id
+        ) ||
+        // Bologna reuse conditions are not verified: off unless explicitly enabled
+        (id === 'BOLOGNA' && import.meta.env.VITE_APP_ENABLE_BOLOGNA !== 'true')
     }
 
     return exchangesState

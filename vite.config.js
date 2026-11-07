@@ -28,6 +28,9 @@ process.env.VITE_APP_BUILD_DATE =
   date.toLocaleString('en-US', { month: 'short' }).toLowerCase()
 
 process.env.VITE_APP_EXCHANGES = [
+  // agricultural exchanges (historical only, served by aggr-server "agri")
+  'VERONA',
+  'BOLOGNA',
   'AGGR',
   'ASTER',
   'BITMEX',

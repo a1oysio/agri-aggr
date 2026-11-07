@@ -47,16 +47,9 @@ export interface PanesState {
   syncedWithParentFrame: string[]
 }
 
-const layoutDesktop = [
-  { i: 'chart', type: 'chart', x: 0, y: 0, w: 20, h: 24 },
-  { i: 'trades', type: 'trades', x: 20, y: 0, w: 4, h: 20 },
-  { i: 'liquidations', type: 'trades', x: 20, y: 20, w: 4, h: 4 }
-]
+const layoutDesktop = [{ i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 24 }]
 
-const layoutMobile = [
-  { i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 16 },
-  { i: 'trades', type: 'trades', x: 0, y: 0, w: 24, h: 8 }
-]
+const layoutMobile = [{ i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 24 }]
 
 const state: PanesState = JSON.parse(JSON.stringify(defaultPanes))
 

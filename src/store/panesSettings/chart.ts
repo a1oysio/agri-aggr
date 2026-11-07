@@ -107,12 +107,14 @@ const state = {
   },
   layouting: false,
   showIndicators: true,
-  timeframe: 5,
+  // 1 week (agricultural prices are weekly)
+  timeframe: 604800,
   refreshRate: 1000,
   showAlerts: true,
   showAlertsLabel: true,
   showLegend: true,
-  fillGapsWithEmpty: false,
+  // unquoted weeks must show as holes, never as contiguous bars
+  fillGapsWithEmpty: true,
   showHorizontalGridlines: false,
   horizontalGridlinesColor: 'rgba(255,255,255,.1)',
   showVerticalGridlines: false,

@@ -1,5 +1,6 @@
 import { Bar, Renderer } from './chart.d'
 import { PrependState, registerPrependFromRealtime } from './prepend'
+import { isAgriExchange } from '@/services/productsService'
 
 /**
  * fresh start for the renderer bar (and all its sources / markets)
@@ -29,7 +30,14 @@ export function resetRendererBar(renderer: Renderer) {
  * @param {Bar} bar
  */
 export function resetBar(bar: Bar) {
-  if (bar.close !== null) {
+  if (bar.exchange && isAgriExchange(bar.exchange)) {
+    // agri markets: a week without quotation has no price, never carry the
+    // previous close forward (sources with open === null are skipped)
+    bar.open = null
+    bar.high = null
+    bar.low = null
+    bar.close = null
+  } else if (bar.close !== null) {
     bar.open = bar.close
     bar.high = bar.close
     bar.low = bar.close

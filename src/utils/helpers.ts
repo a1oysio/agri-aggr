@@ -420,11 +420,42 @@ export function isOddTimeframe(timeframe) {
   return DAY % timeframe !== 0 && timeframe < DAY
 }
 
+export const WEEK = DAY * 7
+// conventional ids for calendar month / year (bars aligned on the 1st, UTC)
+export const MONTH = DAY * 30
+export const YEAR = DAY * 365
+
+/**
+ * Monday 00:00 UTC of the ISO week containing timestamp (seconds).
+ * The unix epoch is a thursday: a plain floor(ts / WEEK) * WEEK would place
+ * Verona (monday) and Bologna (thursday) observations on the previous thursday.
+ */
+export function floorTimestampToIsoWeek(timestamp: number) {
+  const dayOpen = Math.floor(timestamp / DAY) * DAY
+  const daysSinceMonday = (new Date(dayOpen * 1000).getUTCDay() + 6) % 7
+
+  return dayOpen - daysSinceMonday * DAY
+}
+
 export function floorTimestampToTimeframe(
   timestamp: number,
   timeframe: number,
   isOdd?: boolean
 ) {
+  if (timeframe === WEEK) {
+    return floorTimestampToIsoWeek(timestamp)
+  } else if (timeframe === MONTH || timeframe === YEAR) {
+    const date = new Date(timestamp * 1000)
+
+    return (
+      Date.UTC(
+        date.getUTCFullYear(),
+        timeframe === MONTH ? date.getUTCMonth() : 0,
+        1
+      ) / 1000
+    )
+  }
+
   if (typeof isOdd === 'undefined') {
     isOdd = isOddTimeframe(timeframe)
   }

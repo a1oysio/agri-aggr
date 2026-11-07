@@ -53,6 +53,18 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
+          @click="addPane('seasonality')"
+        >
+          <div>
+            <div>Stagionalità</div>
+            <div class="dropdown-item__subtitle">
+              Prezzo per settimana dell’anno, stagioni sovrapposte
+            </div>
+          </div>
+          <i class="icon-plus" />
+        </button>
+        <button
+          class="dropdown-item dropdown-item--space-between"
           @click="addPane('watchlist')"
         >
           <div>

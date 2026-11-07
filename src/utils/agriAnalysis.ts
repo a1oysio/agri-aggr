@@ -167,3 +167,250 @@ export function computeQuoteChange(
 
   return change
 }
+
+/**
+ * ISO 8601 week of a YYYY-MM-DD date (weeks start on monday, week 1 contains
+ * the first thursday of the year). Each product has at most one observation
+ * per ISO week (verified on both exchanges), so the ISO week is a safe key.
+ */
+export function isoWeekOf(date: string): { year: number; week: number } {
+  const [y, m, d] = date.split('-').map(Number)
+  const day = new Date(Date.UTC(y, m - 1, d))
+  const weekday = (day.getUTCDay() + 6) % 7 // 0 = monday
+
+  // thursday of the same ISO week decides the ISO year
+  day.setUTCDate(day.getUTCDate() - weekday + 3)
+
+  const year = day.getUTCFullYear()
+  const firstThursday = new Date(Date.UTC(year, 0, 4))
+  firstThursday.setUTCDate(
+    firstThursday.getUTCDate() - ((firstThursday.getUTCDay() + 6) % 7) + 3
+  )
+
+  return {
+    year,
+    week: 1 + Math.round((day.getTime() - firstThursday.getTime()) / 604800000)
+  }
+}
+
+/**
+ * First ISO week of each month (approximate, fixed: the week containing the
+ * 1st of the month varies by ±1 between years). Used to start the seasonal
+ * year, e.g. october (week 40) for products harvested in autumn.
+ */
+export const MONTH_START_WEEKS = [1, 5, 9, 14, 18, 22, 27, 31, 36, 40, 44, 48]
+
+export interface SeasonPoint {
+  week: number // ISO week
+  date: string // publication date
+  price: number // price (low, high or midpoint)
+  value: number // plotted value: price, or index base 100
+}
+
+export interface Season {
+  year: number // ISO year in which the season starts
+  label: string // "2025" or "2025/26"
+  points: { [week: number]: SeasonPoint }
+  n: number // quoted observations in the season
+  base: SeasonPoint | null // first quoted observation (base 100 when indexed)
+}
+
+export interface SeasonWeekStats {
+  week: number
+  n: number // past seasons quoted in this week
+  min: number
+  max: number
+  p10: number
+  p90: number
+  median: number
+  values: number[] // sorted, one per past season
+}
+
+export interface SeasonalPosition {
+  point: SeasonPoint
+  season: string
+  n: number // past seasons compared (same ISO week)
+  below: number // past seasons with a lower value
+  equal: number
+  rank: number // percentile rank 0..100: (below + equal / 2) / n
+  median: number
+  vsMedianPct: number | null
+}
+
+export interface Seasonality {
+  startWeek: number
+  order: number[] // ISO weeks in seasonal order (x axis)
+  seasons: Season[] // most recent first
+  last: Season | null // season of the most recent observation
+  history: Season[] // seasons used for the statistics (last excluded)
+  stats: { [week: number]: SeasonWeekStats }
+  position: SeasonalPosition | null
+}
+
+/**
+ * Quantile of a sorted array, linear interpolation between closest ranks
+ * (same as numpy/R type 7).
+ */
+export function quantile(sorted: number[], q: number): number {
+  if (!sorted.length) {
+    return null
+  }
+
+  const position = (sorted.length - 1) * q
+  const lower = Math.floor(position)
+  const upper = Math.ceil(position)
+
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower)
+}
+
+/**
+ * Seasonal profile by ISO week: one line per season, statistics of past
+ * seasons for each week, position of the latest observation.
+ *
+ * - The seasonal year starts at ISO week `startWeek` (1 = calendar year).
+ * - No fill: an unquoted week has no point and does not enter the statistics.
+ * - The most recent season is excluded from the statistics, so it is compared
+ *   with the history and not with itself.
+ * - `indexed`: value = price / first quoted price of the season * 100
+ *   (derived, shows the shape of the season independently of the level).
+ * - `historySeasons`: use only the N seasons before the last one (null = all).
+ */
+export function computeSeasonality(
+  points: RawPoint[],
+  {
+    field = 'mid' as PriceField,
+    startWeek = 1,
+    indexed = false,
+    historySeasons = null as number | null
+  } = {}
+): Seasonality {
+  const order = []
+
+  for (let i = 0; i < 53; i++) {
+    order.push(((startWeek - 1 + i) % 53) + 1)
+  }
+
+  const sorted = points
+    .slice()
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+
+  const byYear: { [year: number]: Season } = {}
+
+  for (const [date, low, high] of sorted) {
+    const price = observationValue(low, high, field)
+
+    if (price === null) {
+      continue
+    }
+
+    const iso = isoWeekOf(date)
+    const year = iso.week >= startWeek ? iso.year : iso.year - 1
+
+    if (!byYear[year]) {
+      byYear[year] = {
+        year,
+        label:
+          startWeek === 1
+            ? year.toString()
+            : `${year}/${((year + 1) % 100).toString().padStart(2, '0')}`,
+        points: {},
+        n: 0,
+        base: null
+      }
+    }
+
+    const season = byYear[year]
+    const point: SeasonPoint = { week: iso.week, date, price, value: price }
+
+    if (season.points[iso.week]) {
+      throw new Error(
+        `two observations in ISO week ${iso.week} (${season.points[iso.week].date}, ${date})`
+      )
+    }
+
+    season.points[iso.week] = point
+    season.n++
+
+    if (!season.base) {
+      season.base = point
+    }
+  }
+
+  const seasons = Object.keys(byYear)
+    .map(year => byYear[year] as Season)
+    .sort((a, b) => b.year - a.year)
+
+  if (indexed) {
+    for (const season of seasons) {
+      for (const week in season.points) {
+        const point = season.points[week]
+        point.value = season.base.price
+          ? (point.price / season.base.price) * 100
+          : null
+      }
+    }
+  }
+
+  const last = seasons.length ? seasons[0] : null
+  let history = seasons.slice(1)
+
+  if (historySeasons !== null) {
+    history = history.slice(0, historySeasons)
+  }
+
+  const stats: Seasonality['stats'] = {}
+
+  for (const week of order) {
+    const values = history
+      .map(season => season.points[week])
+      .filter(point => point && point.value !== null)
+      .map(point => point.value)
+      .sort((a, b) => a - b)
+
+    if (!values.length) {
+      continue
+    }
+
+    stats[week] = {
+      week,
+      n: values.length,
+      min: values[0],
+      max: values[values.length - 1],
+      p10: quantile(values, 0.1),
+      p90: quantile(values, 0.9),
+      median: quantile(values, 0.5),
+      values
+    }
+  }
+
+  let position: SeasonalPosition = null
+
+  if (last) {
+    const lastPoint = sorted.length
+      ? Object.values(last.points).sort((a, b) =>
+          a.date < b.date ? 1 : a.date > b.date ? -1 : 0
+        )[0]
+      : null
+    const weekStats = lastPoint && stats[lastPoint.week]
+
+    if (weekStats && lastPoint.value !== null) {
+      const below = weekStats.values.filter(v => v < lastPoint.value).length
+      const equal = weekStats.values.filter(v => v === lastPoint.value).length
+
+      position = {
+        point: lastPoint,
+        season: last.label,
+        n: weekStats.n,
+        below,
+        equal,
+        rank: ((below + equal / 2) / weekStats.n) * 100,
+        median: weekStats.median,
+        vsMedianPct: weekStats.median
+          ? (lastPoint.value / weekStats.median - 1) * 100
+          : null
+      }
+    }
+  }
+
+  return { startWeek, order, seasons, last, history, stats, position }
+}

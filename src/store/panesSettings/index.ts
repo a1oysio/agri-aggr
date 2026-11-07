@@ -6,6 +6,7 @@ import website from './website'
 import alerts from './alerts'
 import monthlyReturns from './monthlyReturns'
 import watchlist from './watchlist'
+import seasonality from './seasonality'
 
 export default {
   chart,
@@ -15,5 +16,6 @@ export default {
   website,
   alerts,
   'monthly-returns': monthlyReturns,
-  watchlist
+  watchlist,
+  seasonality
 }

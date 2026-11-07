@@ -59,7 +59,8 @@ import { GridItem } from '@/utils/grid'
     Alerts: () => import('@/components/alerts/Alerts.vue'),
     Watchlist: () => import('@/components/watchlist/Watchlist.vue'),
     MonthlyReturns: () =>
-      import('@/components/monthlyReturns/MonthlyReturns.vue')
+      import('@/components/monthlyReturns/MonthlyReturns.vue'),
+    Seasonality: () => import('@/components/seasonality/Seasonality.vue')
   }
 })
 export default class Panes extends Vue {

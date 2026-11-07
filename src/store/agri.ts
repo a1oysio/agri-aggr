@@ -94,9 +94,52 @@ const getters = {
       .filter((unit, index, units) => units.indexOf(unit) === index)
 } as GetterTree<AgriState, ModulesState>
 
+// the dataset is updated once a day: check meta.json generated_at every 30 min
+const META_CHECK_INTERVAL = 1000 * 60 * 30
+
+export type AgriLatest = {
+  [market: string]: {
+    last: [string, number | null, number | null] | null
+    previous: [string, number | null, number | null] | null
+  }
+}
+
 const actions = {
   async boot({ dispatch }) {
     await dispatch('load')
+
+    setInterval(() => dispatch('checkForUpdates'), META_CHECK_INTERVAL)
+  },
+  /**
+   * Reload catalog (and clear series cache) when the server dataset changed
+   */
+  async checkForUpdates({ state, dispatch }) {
+    try {
+      const meta = await getJson('agri/meta')
+      const changed = Object.keys(meta).some(
+        borsa =>
+          !state.meta[borsa] ||
+          state.meta[borsa].meta.generated_at !== meta[borsa].meta.generated_at
+      )
+
+      if (changed) {
+        await dispatch('load')
+      }
+    } catch (error) {
+      console.warn('[agri] meta check failed', error.message)
+    }
+  },
+  /**
+   * Last two quoted observations of each market (/agri/latest)
+   */
+  fetchLatest(_context, markets: string[]): Promise<AgriLatest> {
+    if (!markets.length) {
+      return Promise.resolve({})
+    }
+
+    return getJson(
+      'agri/latest?markets=' + markets.map(encodeURIComponent).join(',')
+    )
   },
   /**
    * Raw series [[date, low, high], ...] of a market (null = not published)

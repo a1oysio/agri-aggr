@@ -1,0 +1,451 @@
+<template>
+  <div class="pane-watchlist">
+    <pane-header
+      ref="paneHeader"
+      :paneId="paneId"
+      :settings="() => import('@/components/watchlist/WatchlistDialog.vue')"
+    >
+      <template v-slot:menu>
+        <button type="button" class="dropdown-item" @click="refresh">
+          <i class="icon-refresh"></i>
+          <span>Aggiorna</span>
+        </button>
+        <div class="dropdown-divider"></div>
+      </template>
+    </pane-header>
+
+    <div v-if="!markets.length" class="pane-watchlist__message">
+      Aggiungi i prodotti con la lente in alto a destra.
+    </div>
+    <div v-else-if="error" class="pane-watchlist__message -error">
+      {{ error }}
+      <button class="btn -text -small" @click="refresh">Riprova</button>
+    </div>
+    <div v-else class="pane-watchlist__scroll hide-scrollbar">
+      <table class="pane-watchlist__table">
+        <thead>
+          <tr>
+            <th
+              v-for="column of columns"
+              :key="column.id"
+              :class="[
+                column.className,
+                sortBy === column.id && (sortDesc ? '-desc' : '-asc')
+              ]"
+              @click="$store.commit(paneId + '/SET_SORT', column.id)"
+            >
+              {{ column.label }}
+            </th>
+            <th class="pane-watchlist__remove"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="row of rows"
+            :key="row.market"
+            :class="[row.stale && '-stale', !row.change && '-unquoted']"
+          >
+            <td class="pane-watchlist__name" :title="row.title" v-tippy>
+              <div>
+                <code v-if="showBorsa" class="pane-watchlist__borsa">{{
+                  row.borsaShort
+                }}</code>
+                {{ row.name }}
+              </div>
+              <small v-if="showCategory" class="text-muted">
+                {{ row.category }}
+              </small>
+            </td>
+            <td class="-number">{{ row.priceText }}</td>
+            <td class="-number" :class="row.direction">{{ row.absText }}</td>
+            <td class="-number" :class="row.direction">{{ row.pctText }}</td>
+            <td class="pane-watchlist__remove">
+              <button
+                class="btn -text -small"
+                title="Rimuovi dalla watchlist"
+                v-tippy
+                @click="removeMarket(row.market)"
+              >
+                <i class="icon-cross"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<script lang="ts">
+import { Component, Mixins, Watch } from 'vue-property-decorator'
+
+import PaneMixin from '@/mixins/paneMixin'
+import PaneHeader from '../panes/PaneHeader.vue'
+import { QuoteChange, computeQuoteChange } from '@/utils/agriAnalysis'
+import { isAgriMarket } from '@/services/productsService'
+import { AgriLatest } from '@/store/agri'
+
+// a product whose last quotation is older than this is shown dimmed
+const STALE_DAYS = 21
+
+const PRICE_FIELD_LABELS = {
+  mid: 'punto medio (min+max)/2, calcolato',
+  low: 'prezzo minimo pubblicato',
+  high: 'prezzo massimo pubblicato'
+}
+
+const priceFormat = new Intl.NumberFormat('it-IT', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 3
+})
+
+const absFormat = new Intl.NumberFormat('it-IT', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 3,
+  signDisplay: 'exceptZero'
+})
+
+const pctFormat = new Intl.NumberFormat('it-IT', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: 'exceptZero'
+})
+
+function escapeHtml(text: string) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function formatDate(date: string) {
+  const [y, m, d] = date.split('-')
+  return `${d}/${m}/${y}`
+}
+
+interface WatchlistRow {
+  market: string
+  order: number
+  name: string
+  category: string
+  borsaShort: string
+  change: QuoteChange | null
+  stale: boolean
+  direction: string
+  priceText: string
+  absText: string
+  pctText: string
+  title: string
+}
+
+@Component({
+  components: { PaneHeader },
+  name: 'Watchlist'
+})
+export default class Watchlist extends Mixins(PaneMixin) {
+  latest: AgriLatest = {}
+  error: string = null
+
+  columns = [
+    { id: 'name', label: 'Prodotto', className: '' },
+    { id: 'price', label: 'Ultimo', className: '-number' },
+    { id: 'abs', label: 'Var.', className: '-number' },
+    { id: 'pct', label: 'Var. %', className: '-number' }
+  ]
+
+  $refs!: {
+    paneHeader: PaneHeader
+  }
+
+  get markets(): string[] {
+    return (this.pane.markets || []).filter(isAgriMarket)
+  }
+
+  get priceField() {
+    return this.$store.state[this.paneId].priceField
+  }
+
+  get sortBy() {
+    return this.$store.state[this.paneId].sortBy
+  }
+
+  get sortDesc() {
+    return this.$store.state[this.paneId].sortDesc
+  }
+
+  get showCategory() {
+    return this.$store.state[this.paneId].showCategory
+  }
+
+  get showBorsa() {
+    return this.$store.state[this.paneId].showBorsa
+  }
+
+  get generatedAt() {
+    return Object.values(this.$store.state.agri.meta)
+      .map((meta: any) => meta.meta.generated_at)
+      .join(',')
+  }
+
+  get rows(): WatchlistRow[] {
+    const staleLimit = new Date(Date.now() - STALE_DAYS * 86400000)
+      .toISOString()
+      .slice(0, 10)
+
+    const rows = this.markets.map((market, order) => {
+      const product = this.$store.state.agri.products[market]
+      const data = this.latest[market]
+      const change = data
+        ? computeQuoteChange(data.last, data.previous, this.priceField)
+        : null
+      const borsa = market.split(':')[0]
+
+      const row: WatchlistRow = {
+        market,
+        order,
+        name: product ? product.name : market,
+        category: product ? product.category : '',
+        borsaShort:
+          borsa === 'VERONA' ? 'VR' : borsa === 'BOLOGNA' ? 'BO' : borsa,
+        change,
+        stale: !!change && change.last.date < staleLimit,
+        direction: '',
+        priceText: '—',
+        absText: '',
+        pctText: '',
+        title: ''
+      }
+
+      if (change) {
+        row.priceText = priceFormat.format(change.last.value)
+
+        if (change.abs !== null) {
+          row.absText = absFormat.format(change.abs)
+          row.direction = change.abs > 0 ? '-up' : change.abs < 0 ? '-down' : ''
+        }
+
+        if (change.pct !== null) {
+          row.pctText = pctFormat.format(change.pct) + '%'
+        }
+      }
+
+      row.title = this.rowTitle(market, product, change)
+
+      return row
+    })
+
+    if (this.sortBy === 'order') {
+      return rows
+    }
+
+    const value = (row: WatchlistRow) => {
+      if (this.sortBy === 'name') {
+        return row.name.toLowerCase()
+      }
+
+      if (!row.change) {
+        return null
+      }
+
+      return this.sortBy === 'price'
+        ? row.change.last.value
+        : this.sortBy === 'abs'
+          ? row.change.abs
+          : row.change.pct
+    }
+
+    return rows.sort((a, b) => {
+      const va = value(a)
+      const vb = value(b)
+
+      // rows without a value always last
+      if (va === null || vb === null) {
+        return va === null ? (vb === null ? 0 : 1) : -1
+      }
+
+      const cmp =
+        typeof va === 'string'
+          ? va.localeCompare(vb as string, 'it')
+          : (va as number) - (vb as number)
+
+      return this.sortDesc ? -cmp : cmp
+    })
+  }
+
+  rowTitle(market: string, product, change: QuoteChange | null) {
+    const lines = [market]
+
+    if (product) {
+      lines.push(product.category_path)
+    }
+
+    if (!change) {
+      lines.push('Nessuna quotazione')
+      return lines.map(escapeHtml).join('<br>')
+    }
+
+    lines.push(
+      `Ultima quotazione ${formatDate(change.last.date)}: ${priceFormat.format(
+        change.last.value
+      )}`
+    )
+
+    if (change.previous) {
+      lines.push(
+        `Precedente ${formatDate(change.previous.date)}: ${priceFormat.format(
+          change.previous.value
+        )}`
+      )
+    } else {
+      lines.push('Nessuna quotazione precedente')
+    }
+
+    lines.push(`Prezzo: ${PRICE_FIELD_LABELS[this.priceField]}`)
+
+    return lines.map(escapeHtml).join('<br>')
+  }
+
+  @Watch('markets', { immediate: true })
+  @Watch('generatedAt')
+  async refresh() {
+    this.error = null
+
+    const markets = this.markets.slice()
+
+    if (!markets.length) {
+      this.latest = {}
+      return
+    }
+
+    try {
+      const latest = await this.$store.dispatch('agri/fetchLatest', markets)
+
+      if (markets.join() === this.markets.join()) {
+        this.latest = latest
+      }
+    } catch (error) {
+      this.error = `Quotazioni non disponibili (${error.message})`
+    }
+  }
+
+  removeMarket(market: string) {
+    this.$store.dispatch('panes/setMarketsForPane', {
+      id: this.paneId,
+      markets: this.pane.markets.filter(m => m !== market)
+    })
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.pane-watchlist {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container-type: inline-size;
+
+  &__message {
+    margin: auto;
+    padding: 1rem;
+    text-align: center;
+    color: var(--theme-color-o75);
+
+    &.-error {
+      color: var(--theme-sell-base);
+    }
+  }
+
+  &__scroll {
+    flex-grow: 1;
+    overflow: auto;
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: clamp(11px, 2.4cqw, 14px);
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background-color: var(--theme-background-base);
+      font-weight: normal;
+      color: var(--theme-color-o75);
+      text-align: left;
+      padding: 0.25em 0.5em;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+
+      &.-asc:after {
+        content: ' ▲';
+        font-size: 0.7em;
+      }
+
+      &.-desc:after {
+        content: ' ▼';
+        font-size: 0.7em;
+      }
+    }
+
+    td {
+      padding: 0.3em 0.5em;
+      border-top: 1px solid var(--theme-background-150);
+      vertical-align: middle;
+    }
+
+    .-number {
+      text-align: right;
+      font-family: $font-monospace;
+      white-space: nowrap;
+    }
+
+    td.-up {
+      color: var(--theme-buy-base);
+    }
+
+    td.-down {
+      color: var(--theme-sell-base);
+    }
+
+    tr.-stale td,
+    tr.-unquoted td {
+      opacity: 0.5;
+    }
+
+    tbody tr:hover {
+      background-color: var(--theme-background-100);
+
+      .pane-watchlist__remove button {
+        visibility: visible;
+      }
+    }
+  }
+
+  &__name {
+    small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 40cqw;
+    }
+  }
+
+  &__borsa {
+    font-size: 0.8em;
+    opacity: 0.7;
+    margin-right: 0.25em;
+  }
+
+  &__remove {
+    width: 1.5em;
+    padding: 0 !important;
+
+    button {
+      visibility: hidden;
+    }
+  }
+}
+</style>

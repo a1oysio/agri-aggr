@@ -53,11 +53,13 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
-          @click="addPane('prices')"
+          @click="addPane('watchlist')"
         >
           <div>
             <div>Watchlist</div>
-            <div class="dropdown-item__subtitle">% change & volume</div>
+            <div class="dropdown-item__subtitle">
+              Prodotti preferiti: ultimo prezzo e variazione
+            </div>
           </div>
           <i class="icon-plus" />
         </button>

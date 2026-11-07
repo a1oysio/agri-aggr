@@ -57,6 +57,7 @@ import { GridItem } from '@/utils/grid'
     Prices: () => import('@/components/prices/Prices.vue'),
     Website: () => import('@/components/website/Website.vue'),
     Alerts: () => import('@/components/alerts/Alerts.vue'),
+    Watchlist: () => import('@/components/watchlist/Watchlist.vue'),
     MonthlyReturns: () =>
       import('@/components/monthlyReturns/MonthlyReturns.vue')
   }

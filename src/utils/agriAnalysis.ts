@@ -120,3 +120,50 @@ export function computeMonthlyReturns(
     maxAbsPct
   }
 }
+
+export interface QuoteChange {
+  last: Observation
+  previous: Observation | null
+  abs: number | null // last - previous
+  pct: number | null // (last / previous - 1) * 100
+}
+
+/**
+ * Change of the last quoted price vs the previous quoted one (as returned by
+ * /agri/latest: unquoted weeks already skipped). Null if not quoted at all.
+ */
+export function computeQuoteChange(
+  last: RawPoint | null,
+  previous: RawPoint | null,
+  field: PriceField = 'mid'
+): QuoteChange | null {
+  const lastValue = last ? observationValue(last[1], last[2], field) : null
+
+  if (lastValue === null) {
+    return null
+  }
+
+  const previousValue = previous
+    ? observationValue(previous[1], previous[2], field)
+    : null
+
+  const change: QuoteChange = {
+    last: { date: last[0], value: lastValue },
+    previous:
+      previousValue === null
+        ? null
+        : { date: previous[0], value: previousValue },
+    abs: null,
+    pct: null
+  }
+
+  if (change.previous) {
+    change.abs = lastValue - previousValue
+
+    if (previousValue !== 0) {
+      change.pct = (lastValue / previousValue - 1) * 100
+    }
+  }
+
+  return change
+}

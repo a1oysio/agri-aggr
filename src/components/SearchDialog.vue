@@ -288,7 +288,14 @@ export default {
       return this.$store.getters['agri/getUnits'](this.selection)
     },
     mixedUnits() {
-      return this.selectedUnits.length > 1
+      // a watchlist shows every product on its own row: nothing is combined
+      return this.selectedUnits.length > 1 && !this.allowsMixedUnits
+    },
+    allowsMixedUnits() {
+      return (
+        this.targetPaneId &&
+        this.$store.state.panes.panes[this.targetPaneId].type === 'watchlist'
+      )
     },
     canSubmit() {
       return (

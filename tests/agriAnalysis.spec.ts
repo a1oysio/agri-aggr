@@ -5,6 +5,7 @@ import { join } from 'path'
 import {
   RawPoint,
   computeMonthlyReturns,
+  computeQuoteChange,
   observationValue
 } from '@/utils/agriAnalysis'
 
@@ -87,5 +88,36 @@ describe.skipIf(!existsSync(REAL))('real data VERONA:4', () => {
     expect(jan.last).toEqual({ date: '2025-01-27', value: 255.5 })
     expect(jan.n).toBe(3)
     expect(jan.pct).toBeCloseTo((255.5 / 249.5 - 1) * 100, 10)
+  })
+})
+
+describe('computeQuoteChange', () => {
+  test('midpoint change vs previous quotation', () => {
+    const change = computeQuoteChange(
+      ['2025-02-03', 260, 264],
+      ['2025-01-27', null, 255]
+    )
+
+    expect(change.last).toEqual({ date: '2025-02-03', value: 262 })
+    expect(change.previous).toEqual({ date: '2025-01-27', value: 255 })
+    expect(change.abs).toBe(7)
+    expect(change.pct).toBeCloseTo((262 / 255 - 1) * 100, 10)
+  })
+
+  test('min / max fields', () => {
+    const change = computeQuoteChange(
+      ['2025-02-03', 260, 264],
+      ['2025-01-27', 250, 255],
+      'high'
+    )
+    expect(change.abs).toBe(9)
+  })
+
+  test('single quotation or nothing quoted', () => {
+    const single = computeQuoteChange(['2024-10-04', 1.5, 1.7], null)
+    expect(single.last.value).toBeCloseTo(1.6, 10)
+    expect(single.abs).toBe(null)
+    expect(single.pct).toBe(null)
+    expect(computeQuoteChange(null, null)).toBe(null)
   })
 })

@@ -24,7 +24,8 @@ export enum PaneType {
   prices = 'prices',
   website = 'website',
   alerts = 'alerts',
-  'monthly-returns' = 'monthly-returns'
+  'monthly-returns' = 'monthly-returns',
+  watchlist = 'watchlist'
 }
 
 export type MarketsListeners = { [market: string]: ListenedProduct }

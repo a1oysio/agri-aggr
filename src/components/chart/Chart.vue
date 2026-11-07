@@ -20,24 +20,16 @@
         </button>
       </template>
       <button
-        v-for="(timeframeLabel, timeframe) of favoriteTimeframes"
-        :key="timeframe"
-        @click="selectTimeframe($event, timeframe)"
-        title="Maintain shift key to change timeframe on all panes"
+        v-for="option of timeframes"
+        :key="option.value"
+        @click="selectTimeframe($event, option.value)"
+        v-tippy
+        :title="option.title"
         class="btn pane-chart__timeframe -text -cases"
-        :class="[
-          timeframeForHuman === timeframeLabel && 'pane-header__highlight'
-        ]"
+        :class="[+timeframe === option.value && 'pane-header__highlight']"
       >
-        <span>{{ timeframeLabel }}</span>
+        <span>{{ option.label }}</span>
       </button>
-      <Btn
-        ref="timeframeButton"
-        @click="toggleTimeframeDropdown($event, $refs.timeframeButton)"
-        class="-arrow -cases pane-header__highlight pane-chart__timeframe-selector"
-      >
-        <span>{{ !isKnownTimeframe ? timeframeForHuman : '' }}</span>
-      </Btn>
       <hr />
     </pane-header>
     <div
@@ -64,7 +56,7 @@ import { Component, Mixins } from 'vue-property-decorator'
 
 import Chart from './chart'
 
-import { getTimeframeForHuman, sleep } from '@/utils/helpers'
+import { AGRI_TIMEFRAMES, getTimeframeForHuman, sleep } from '@/utils/helpers'
 import { ChartPaneState } from '@/store/panesSettings/chart'
 
 import aggregatorService from '@/services/aggregatorService'
@@ -114,16 +106,13 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     return this.axis.top
   }
 
-  get favoriteTimeframes() {
-    return this.$store.state.settings.favoriteTimeframes
+  get timeframes() {
+    // fixed list: the server only aggregates these (weekly source data)
+    return AGRI_TIMEFRAMES
   }
 
   get timeframe() {
     return this.$store.state[this.paneId].timeframe
-  }
-
-  get isKnownTimeframe() {
-    return Object.keys(this.favoriteTimeframes).indexOf(this.timeframe) !== -1
   }
 
   get showIndicators() {
@@ -229,8 +218,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   }
 
   selectTimeframe(event, timeframe) {
-    if (timeframe === this.timeframe) {
-      this.toggleTimeframeDropdown(event, this.$refs.timeframeButton)
+    if (+timeframe === +this.timeframe) {
       return
     }
     this.$store.dispatch(`${this.paneId}/setTimeframe`, timeframe)

@@ -16,6 +16,8 @@ import {
   getHms,
   camelize,
   getTimeframeForHuman,
+  countMissingBars,
+  nextTimeframeTimestamp,
   floorTimestampToTimeframe,
   isOddTimeframe,
   formatBytes,
@@ -1392,11 +1394,11 @@ export default class Chart {
 
         if (temporaryRenderer) {
           if (this.fillGapsWithEmpty && temporaryRenderer.type === 'time') {
-            const missingBars =
-              (bar.time -
-                temporaryRenderer.timeframe -
-                temporaryRenderer.timestamp) /
+            const missingBars = countMissingBars(
+              temporaryRenderer.timestamp,
+              bar.time,
               temporaryRenderer.timeframe
+            )
 
             if (missingBars > 0) {
               for (let j = 0; j < missingBars; j++) {
@@ -2027,13 +2029,17 @@ export default class Chart {
       this.fillGapsWithEmpty &&
       renderer === this.activeRenderer &&
       this.activeRenderer.type === 'time' &&
-      this.activeRenderer.timestamp < timestamp - this.activeRenderer.timeframe
-    ) {
-      const missingBars =
-        (timestamp -
-          this.activeRenderer.timeframe -
-          this.activeRenderer.timestamp) /
+      countMissingBars(
+        this.activeRenderer.timestamp,
+        timestamp,
         this.activeRenderer.timeframe
+      ) > 0
+    ) {
+      const missingBars = countMissingBars(
+        this.activeRenderer.timestamp,
+        timestamp,
+        this.activeRenderer.timeframe
+      )
 
       for (let k = 0; k < missingBars; k++) {
         this.incrementRendererBar(renderer)
@@ -2061,8 +2067,13 @@ export default class Chart {
    */
   incrementRendererBar(renderer: Renderer) {
     renderer.length++
-    renderer.timestamp += renderer.timeframe
-    renderer.localTimestamp += renderer.timeframe
+    // calendar timeframes (1M, 3M, 6M, 1A) have no fixed length
+    const nextTimestamp = nextTimeframeTimestamp(
+      renderer.timestamp,
+      renderer.timeframe
+    )
+    renderer.localTimestamp += nextTimestamp - renderer.timestamp
+    renderer.timestamp = nextTimestamp
     renderer.price = null
 
     for (let i = 0; i < this.loadedIndicators.length; i++) {
@@ -2517,6 +2528,10 @@ export default class Chart {
 
         if (agriRange) {
           this.hasReachedEnd = true
+
+          // whole history loaded: show all of it (the zoom of the previous
+          // timeframe would squeeze yearly bars on the right)
+          this.chartInstance.timeScale().fitContent()
         }
       })
       .catch(err => {

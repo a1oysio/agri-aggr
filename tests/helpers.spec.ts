@@ -4,11 +4,19 @@ import { describe, expect, test, vi } from 'vitest'
 vi.mock('@/store', () => ({ default: { state: {} } }))
 
 import {
+  AGRI_TIMEFRAMES,
   MONTH,
+  QUARTER,
+  SEMESTER,
   WEEK,
+  WEEK2,
+  WEEK3,
   YEAR,
+  countMissingBars,
   floorTimestampToIsoWeek,
-  floorTimestampToTimeframe
+  floorTimestampToTimeframe,
+  getTimeframeForHuman,
+  nextTimeframeTimestamp
 } from '@/utils/helpers'
 
 const sec = (date: string) => Date.parse(date + 'T00:00:00Z') / 1000
@@ -61,5 +69,79 @@ describe('floorTimestampToTimeframe (weekly = ISO monday)', () => {
     expect(floorTimestampToTimeframe(sec('2025-01-13') + 5000, 86400)).toBe(
       sec('2025-01-13')
     )
+  })
+})
+
+describe('agri timeframes (same ids and alignment as aggr-server)', () => {
+  test('14 and 21 days start on a monday, anchored on 1970-01-05', () => {
+    for (const tf of [WEEK2, WEEK3]) {
+      for (const date of ['2025-01-02', '2025-01-13', '2026-11-09']) {
+        const t = floorTimestampToTimeframe(sec(date), tf)
+        expect(new Date(t * 1000).getUTCDay()).toBe(1)
+        expect((t - sec('1970-01-05')) % tf).toBe(0)
+        expect(t).toBeLessThanOrEqual(sec(date))
+        expect(sec(date) - t).toBeLessThan(tf)
+      }
+    }
+    // same groups as the server test fixture
+    expect(floorTimestampToTimeframe(sec('2025-01-13'), WEEK2)).toBe(
+      sec('2025-01-06')
+    )
+  })
+
+  test('quarter and half-year align on calendar boundaries', () => {
+    expect(floorTimestampToTimeframe(sec('2025-08-18'), QUARTER)).toBe(
+      sec('2025-07-01')
+    )
+    expect(floorTimestampToTimeframe(sec('2025-08-18'), SEMESTER)).toBe(
+      sec('2025-07-01')
+    )
+    expect(floorTimestampToTimeframe(sec('2025-05-18'), SEMESTER)).toBe(
+      sec('2025-01-01')
+    )
+  })
+
+  test('nextTimeframeTimestamp follows the calendar', () => {
+    expect(nextTimeframeTimestamp(sec('2025-01-01'), MONTH)).toBe(
+      sec('2025-02-01')
+    )
+    expect(nextTimeframeTimestamp(sec('2025-02-01'), MONTH)).toBe(
+      sec('2025-03-01')
+    )
+    expect(nextTimeframeTimestamp(sec('2025-10-01'), QUARTER)).toBe(
+      sec('2026-01-01')
+    )
+    expect(nextTimeframeTimestamp(sec('2025-07-01'), SEMESTER)).toBe(
+      sec('2026-01-01')
+    )
+    expect(nextTimeframeTimestamp(sec('2024-01-01'), YEAR)).toBe(
+      sec('2025-01-01')
+    )
+    expect(nextTimeframeTimestamp(sec('2025-01-06'), WEEK2)).toBe(
+      sec('2025-01-20')
+    )
+  })
+
+  test('countMissingBars counts empty periods between two bars', () => {
+    expect(countMissingBars(sec('2025-01-01'), sec('2025-02-01'), MONTH)).toBe(
+      0
+    )
+    expect(countMissingBars(sec('2025-01-01'), sec('2025-04-01'), MONTH)).toBe(
+      2
+    )
+    expect(countMissingBars(sec('2025-01-13'), sec('2025-02-03'), WEEK)).toBe(2)
+    expect(countMissingBars(sec('2020-01-01'), sec('2025-01-01'), YEAR)).toBe(4)
+  })
+
+  test('labels', () => {
+    expect(AGRI_TIMEFRAMES.map(tf => getTimeframeForHuman(tf.value))).toEqual([
+      '7G',
+      '14G',
+      '21G',
+      '1M',
+      '3M',
+      '6M',
+      '1A'
+    ])
   })
 })

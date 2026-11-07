@@ -19,7 +19,9 @@
           class="text-muted"
           v-text="'= ' + timeframeForHuman"
         ></code>
-        <code v-else class="form-feedback">Unknown timeframe</code>
+        <code v-else class="form-feedback">
+          Timeframe non disponibile (7G, 14G, 21G, 1M, 3M, 6M, 1A)
+        </code>
       </div>
     </form>
 
@@ -33,7 +35,7 @@
 
 <script>
 import DialogMixin from '@/mixins/dialogMixin'
-import { getTimeframeForHuman } from '@/utils/helpers'
+import { AGRI_TIMEFRAMES, getTimeframeForHuman } from '@/utils/helpers'
 import TimeframeInput from './chart/TimeframeInput.vue'
 
 export default {
@@ -56,7 +58,8 @@ export default {
       return getTimeframeForHuman(this.newTimeframe)
     },
     valid() {
-      return this.timeframeForHuman !== null
+      // only the timeframes aggregated by aggr-server for weekly agri data
+      return AGRI_TIMEFRAMES.some(tf => tf.value === +this.newTimeframe)
     }
   },
   watch: {

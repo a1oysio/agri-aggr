@@ -373,6 +373,11 @@ export function getTimeframeForHuman(timeframe, full?: boolean) {
   }
 
   const normalized = timeframe.toString().trim()
+  const agriTimeframe = AGRI_TIMEFRAMES.find(tf => tf.value === +normalized)
+
+  if (agriTimeframe) {
+    return full ? agriTimeframe.title : agriTimeframe.label
+  }
 
   if (normalized[normalized.length - 1] === 't') {
     return parseInt(normalized) + '\u2009ticks'
@@ -421,15 +426,86 @@ export function isOddTimeframe(timeframe) {
 }
 
 export const WEEK = DAY * 7
-// conventional ids for calendar month / year (bars aligned on the 1st, UTC)
+// 2 and 3 weeks: groups of ISO weeks anchored on a monday (MULTIWEEK_ANCHOR)
+export const WEEK2 = DAY * 14
+export const WEEK3 = DAY * 21
+// conventional ids for calendar month / quarter / half-year / year
+// (bars aligned on the 1st of the period, UTC). Same ids as aggr-server agri.
 export const MONTH = DAY * 30
+export const QUARTER = DAY * 90
+export const SEMESTER = DAY * 180
 export const YEAR = DAY * 365
+
+// first monday after the unix epoch (1970-01-05)
+export const MULTIWEEK_ANCHOR = DAY * 4
+
+const CALENDAR_MONTHS = {
+  [MONTH]: 1,
+  [QUARTER]: 3,
+  [SEMESTER]: 6,
+  [YEAR]: 12
+}
+
+/**
+ * Timeframes available for agricultural prices (weekly data: nothing below
+ * one week). value in seconds, as stored in the chart pane state.
+ */
+export const AGRI_TIMEFRAMES = [
+  { value: WEEK, label: '7G', title: '1 settimana' },
+  { value: WEEK2, label: '14G', title: '2 settimane' },
+  { value: WEEK3, label: '21G', title: '3 settimane' },
+  { value: MONTH, label: '1M', title: '1 mese (di calendario)' },
+  { value: QUARTER, label: '3M', title: '3 mesi (trimestre di calendario)' },
+  { value: SEMESTER, label: '6M', title: '6 mesi (semestre di calendario)' },
+  { value: YEAR, label: '1A', title: '1 anno (di calendario)' }
+]
+
+export function isCalendarTimeframe(timeframe: number) {
+  return typeof CALENDAR_MONTHS[+timeframe] !== 'undefined'
+}
+
+/**
+ * Start of the period following the one starting at timestamp (seconds).
+ * Calendar timeframes do not have a fixed length.
+ */
+export function nextTimeframeTimestamp(timestamp: number, timeframe: number) {
+  const months = CALENDAR_MONTHS[+timeframe]
+
+  if (!months) {
+    return timestamp + +timeframe
+  }
+
+  const date = new Date(timestamp * 1000)
+
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1) / 1000
+}
 
 /**
  * Monday 00:00 UTC of the ISO week containing timestamp (seconds).
  * The unix epoch is a thursday: a plain floor(ts / WEEK) * WEEK would place
  * Verona (monday) and Bologna (thursday) observations on the previous thursday.
  */
+/**
+ * Number of empty periods strictly between the bar starting at fromTimestamp
+ * and the one starting at toTimestamp (seconds). Works with calendar
+ * timeframes too.
+ */
+export function countMissingBars(
+  fromTimestamp: number,
+  toTimestamp: number,
+  timeframe: number
+) {
+  let count = 0
+  let timestamp = nextTimeframeTimestamp(fromTimestamp, timeframe)
+
+  while (timestamp < toTimestamp) {
+    count++
+    timestamp = nextTimeframeTimestamp(timestamp, timeframe)
+  }
+
+  return count
+}
+
 export function floorTimestampToIsoWeek(timestamp: number) {
   const dayOpen = Math.floor(timestamp / DAY) * DAY
   const daysSinceMonday = (new Date(dayOpen * 1000).getUTCDay() + 6) % 7
@@ -442,15 +518,26 @@ export function floorTimestampToTimeframe(
   timeframe: number,
   isOdd?: boolean
 ) {
+  timeframe = +timeframe
+
   if (timeframe === WEEK) {
     return floorTimestampToIsoWeek(timestamp)
-  } else if (timeframe === MONTH || timeframe === YEAR) {
+  } else if (timeframe === WEEK2 || timeframe === WEEK3) {
+    return (
+      MULTIWEEK_ANCHOR +
+      Math.floor(
+        (floorTimestampToIsoWeek(timestamp) - MULTIWEEK_ANCHOR) / timeframe
+      ) *
+        timeframe
+    )
+  } else if (isCalendarTimeframe(timeframe)) {
     const date = new Date(timestamp * 1000)
+    const months = CALENDAR_MONTHS[timeframe]
 
     return (
       Date.UTC(
         date.getUTCFullYear(),
-        timeframe === MONTH ? date.getUTCMonth() : 0,
+        Math.floor(date.getUTCMonth() / months) * months,
         1
       ) / 1000
     )

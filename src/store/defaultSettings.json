@@ -35,7 +35,13 @@
   "previousSearchSelections": [],
   "searchExchanges": {},
   "timeframes": [
-    { "label": "1 sett.", "value": "604800" }
+    { "label": "7G", "value": "604800" },
+    { "label": "14G", "value": "1209600" },
+    { "label": "21G", "value": "1814400" },
+    { "label": "1M", "value": "2592000" },
+    { "label": "3M", "value": "7776000" },
+    { "label": "6M", "value": "15552000" },
+    { "label": "1A", "value": "31536000" }
   ],
   "favoriteTimeframes": {},
   "normalizeWatermarks": true,

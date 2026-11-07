@@ -166,6 +166,21 @@ const actions = {
     return output
   },
   /**
+   * One bulletin (ISO week) vs the previous one (/agri/bulletin/:borsa)
+   */
+  fetchBulletin(_context, { borsa, date }: { borsa: string; date?: string }) {
+    return getJson(
+      `agri/bulletin/${encodeURIComponent(borsa)}` +
+        (date ? `?date=${encodeURIComponent(date)}` : '')
+    )
+  },
+  /**
+   * Rows of revisions.csv (/agri/revisions/:borsa)
+   */
+  fetchRevisions(_context, borsa: string) {
+    return getJson(`agri/revisions/${encodeURIComponent(borsa)}`)
+  },
+  /**
    * Raw series [[date, low, high], ...] of a market (null = not published)
    */
   fetchSeries(_context, market: string): Promise<AgriSeries> {

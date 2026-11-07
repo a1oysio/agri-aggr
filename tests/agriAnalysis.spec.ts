@@ -9,6 +9,7 @@ import {
   computeSeasonality,
   computeStorage,
   computeLagChanges,
+  summarizeBulletin,
   campaignDates,
   isValidMonthDay,
   storageCost,
@@ -434,5 +435,88 @@ describe('computeLagChanges', () => {
 
   test('never quoted', () => {
     expect(computeLagChanges([['2025-01-06', null, null]])).toBe(null)
+  })
+})
+
+describe('summarizeBulletin', () => {
+  const products = [
+    {
+      market: 'VERONA:4',
+      current: ['2025-02-03', 260, 264],
+      previous: ['2025-01-27', null, 255],
+      last_before: null
+    },
+    {
+      market: 'VERONA:2',
+      current: ['2025-02-03', 270, 272],
+      previous: ['2025-01-27', 271, 271],
+      last_before: null
+    },
+    {
+      market: 'VERONA:3',
+      current: ['2025-02-03', 200, 210],
+      previous: ['2025-01-27', 210, 220],
+      last_before: null
+    },
+    {
+      market: 'VERONA:9',
+      current: ['2025-02-03', 1.5, 1.7],
+      previous: null,
+      last_before: ['2024-10-04', 1.4, 1.6]
+    },
+    {
+      market: 'VERONA:8',
+      current: ['2025-02-03', 5, 5],
+      previous: null,
+      last_before: null
+    },
+    {
+      market: 'VERONA:7',
+      current: null,
+      previous: ['2025-01-27', 3, 4],
+      last_before: null
+    }
+  ] as any
+
+  const summary = summarizeBulletin(products)
+
+  test('changed sorted by %, unchanged on the same midpoint', () => {
+    expect(summary.changed.map(c => c.market)).toEqual(['VERONA:4', 'VERONA:3'])
+    expect(summary.changed[0]).toMatchObject({ abs: 7 })
+    expect(summary.changed[1].pct).toBeCloseTo((205 / 215 - 1) * 100, 10)
+    // 270/272 and 271/271: same midpoint, different min/max
+    expect(summary.unchanged.map(c => c.market)).toEqual(['VERONA:2'])
+  })
+
+  test('back on the list and out of the list', () => {
+    expect(summary.back).toEqual([
+      {
+        market: 'VERONA:9',
+        current: { date: '2025-02-03', value: 1.6 },
+        lastBefore: { date: '2024-10-04', value: 1.5 },
+        weeksAway: 18
+      },
+      {
+        market: 'VERONA:8',
+        current: { date: '2025-02-03', value: 5 },
+        lastBefore: null,
+        weeksAway: null
+      }
+    ])
+    expect(summary.out).toEqual([
+      { market: 'VERONA:7', previous: { date: '2025-01-27', value: 3.5 } }
+    ])
+  })
+
+  test('identical bulletin: same low and high for every product', () => {
+    expect(summary.identical).toBe(false)
+    const same = [1, 2, 3].map(code => ({
+      market: 'VERONA:' + code,
+      current: ['2026-11-09', 100 + code, 110 + code],
+      previous: ['2026-11-02', 100 + code, 110 + code],
+      last_before: null
+    })) as any
+    expect(summarizeBulletin(same, 'mid', 3).identical).toBe(true)
+    expect(summarizeBulletin(same, 'mid', 4).identical).toBe(false)
   })
 })

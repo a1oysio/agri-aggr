@@ -89,6 +89,18 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
+          @click="addPane('bulletin')"
+        >
+          <div>
+            <div>Novità del bollettino</div>
+            <div class="dropdown-item__subtitle">
+              Rialzi, ribassi, rientri, uscite e revisioni
+            </div>
+          </div>
+          <i class="icon-plus" />
+        </button>
+        <button
+          class="dropdown-item dropdown-item--space-between"
           @click="addPane('watchlist')"
         >
           <div>

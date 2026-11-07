@@ -781,3 +781,113 @@ export function computeLagChanges(
     })
   }
 }
+
+export interface BulletinProduct {
+  market: string
+  current: RawPoint | null
+  previous: RawPoint | null
+  last_before: RawPoint | null
+}
+
+export interface BulletinChange {
+  market: string
+  current: Observation
+  previous: Observation
+  abs: number
+  pct: number | null
+}
+
+export interface BulletinSummary {
+  changed: BulletinChange[] // quoted in both, different value (pct desc)
+  unchanged: BulletinChange[] // quoted in both, same value
+  back: {
+    market: string
+    current: Observation
+    lastBefore: Observation | null // null = first quotation ever
+    weeksAway: number | null // ISO weeks since lastBefore
+  }[]
+  out: { market: string; previous: Observation }[] // not quoted any more
+  // every product quoted in both bulletins has the same low AND high:
+  // possibly a provisional bulletin republished later (seen at Verona)
+  identical: boolean
+}
+
+/**
+ * Compare one bulletin with the previous one (/agri/bulletin/:borsa rows).
+ * Only quoted rows are passed by the server; nothing is filled.
+ */
+export function summarizeBulletin(
+  products: BulletinProduct[],
+  field: PriceField = 'mid',
+  identicalMin = 10
+): BulletinSummary {
+  const summary: BulletinSummary = {
+    changed: [],
+    unchanged: [],
+    back: [],
+    out: [],
+    identical: false
+  }
+  let both = 0
+  let sameRaw = 0
+
+  const toObservation = (row: RawPoint): Observation => {
+    const value = row ? observationValue(row[1], row[2], field) : null
+    return value === null ? null : { date: row[0], value }
+  }
+
+  for (const product of products) {
+    const current = toObservation(product.current)
+    const previous = toObservation(product.previous)
+
+    if (current && previous) {
+      both++
+
+      if (
+        product.current[1] === product.previous[1] &&
+        product.current[2] === product.previous[2]
+      ) {
+        sameRaw++
+      }
+
+      const change: BulletinChange = {
+        market: product.market,
+        current,
+        previous,
+        abs: current.value - previous.value,
+        pct:
+          previous.value !== 0
+            ? (current.value / previous.value - 1) * 100
+            : null
+      }
+
+      if (change.abs === 0) {
+        summary.unchanged.push(change)
+      } else {
+        summary.changed.push(change)
+      }
+    } else if (current) {
+      const lastBefore = toObservation(product.last_before)
+
+      summary.back.push({
+        market: product.market,
+        current,
+        lastBefore,
+        weeksAway: lastBefore
+          ? (isoMonday(current.date) - isoMonday(lastBefore.date)) / 7
+          : null
+      })
+    } else if (previous) {
+      summary.out.push({ market: product.market, previous })
+    }
+  }
+
+  summary.changed.sort(
+    (a, b) =>
+      (b.pct === null ? -Infinity : b.pct) -
+      (a.pct === null ? -Infinity : a.pct)
+  )
+  summary.identical = both >= identicalMin && sameRaw === both
+
+  return summary
+}

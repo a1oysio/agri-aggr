@@ -9,6 +9,7 @@ import watchlist from './watchlist'
 import seasonality from './seasonality'
 import storageAnalysis from './storageAnalysis'
 import marketMap from './marketMap'
+import bulletin from './bulletin'
 
 export default {
   chart,
@@ -21,5 +22,6 @@ export default {
   watchlist,
   seasonality,
   'storage-analysis': storageAnalysis,
-  'market-map': marketMap
+  'market-map': marketMap,
+  bulletin
 }

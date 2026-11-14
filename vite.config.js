@@ -27,7 +27,7 @@ process.env.VITE_APP_BUILD_DATE =
   ' ' +
   date.toLocaleString('en-US', { month: 'short' }).toLowerCase()
 
-// agricultural exchanges (historical only, served by aggr-server "agri").
+// agricultural exchanges (historical only, CSV read in the browser).
 // Crypto exchanges were removed; the exchange on/off mechanism is kept to
 // pick the borsa.
 process.env.VITE_APP_EXCHANGES = ['VERONA', 'BOLOGNA']

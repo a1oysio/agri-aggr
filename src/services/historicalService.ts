@@ -1,7 +1,6 @@
 import { Bar } from '@/components/chart/chart.d'
 import {
   floorTimestampToTimeframe,
-  getApiUrl,
   handleFetchError,
   isOddTimeframe
 } from '@/utils/helpers'
@@ -9,6 +8,7 @@ import EventEmitter from 'eventemitter3'
 
 import store from '../store'
 import { parseMarket } from './productsService'
+import { getAgriDataset } from './agriData'
 
 export type InitialPrices = { [market: string]: number }
 
@@ -26,7 +26,8 @@ class HistoricalService extends EventEmitter {
   constructor() {
     super()
 
-    this.url = getApiUrl('historical')
+    // only a cache key now: there is no server
+    this.url = 'historical'
   }
 
   filterOutUnavailableMarkets(markets: string[]) {
@@ -57,21 +58,18 @@ class HistoricalService extends EventEmitter {
       return this.promisesOfData[url]
     }
 
-    this.promisesOfData[url] = fetch(url)
-      .then(async response => {
-        const contentType = response.headers.get('content-type')
-        let json
-
-        if (contentType && contentType.indexOf('application/json') !== -1) {
-          json = await response.json()
-        } else {
-          // text = error
-          throw new Error(await response.text())
-        }
-
-        json.status = response.status
-        return json
-      })
+    // bars built in the browser from the CSV (services/agriData.ts), same
+    // JSON as aggr-server /historical (from/to/timeframe in ms)
+    this.promisesOfData[url] = new Promise<any>(resolve =>
+      resolve(
+        getAgriDataset().historical({
+          from,
+          to,
+          timeframe: timeframe * 1000,
+          markets
+        })
+      )
+    )
       .then(json => {
         if (!json || json.error) {
           throw new Error(json && json.error ? json.error : 'empty-response')

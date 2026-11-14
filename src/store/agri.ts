@@ -1,11 +1,20 @@
 import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
-import { getApiUrl } from '@/utils/helpers'
 import { isAgriExchange } from '@/services/productsService'
+import {
+  DEFAULT_AGRI_DATA_URL,
+  fetchAgriMeta,
+  getAgriBorse,
+  getAgriDataset,
+  httpFetchText,
+  loadAgriDataset,
+  setAgriDataset
+} from '@/services/agriData'
 import { ModulesState } from '.'
 
 /**
- * Shared agricultural data loaded from aggr-server /agri/* endpoints
- * (contract: aggr-server/docs/agri-api.md). Not persisted in the workspace.
+ * Shared agricultural data read in the browser from the prezzi-agricoli CSV
+ * (services/agriData.ts, same JSON as the old aggr-server /agri/* endpoints).
+ * Not persisted in the workspace.
  */
 
 export interface AgriProduct {
@@ -65,18 +74,13 @@ export interface AgriSeries {
   points: [string, number | null, number | null][]
 }
 
-// raw series cache (not reactive, not persisted); cleared on catalog reload
-const seriesCache: { [key: string]: Promise<AgriSeries> } = {}
+const fetchText = httpFetchText(
+  import.meta.env.VITE_APP_AGRI_DATA_URL || DEFAULT_AGRI_DATA_URL
+)
 
-async function getJson(path: string) {
-  const response = await fetch(getApiUrl(path))
-
-  if (!response.ok) {
-    throw new Error(`${path}: HTTP ${response.status}`)
-  }
-
-  return response.json()
-}
+// the actions stay async, as when they called the server
+const fromDataset = <T>(read: (dataset) => T): Promise<T> =>
+  new Promise<T>(resolve => resolve(read(getAgriDataset())))
 
 const getters = {
   getProduct: state => (market: string) => state.products[market] || null,
@@ -111,15 +115,19 @@ const actions = {
     setInterval(() => dispatch('checkForUpdates'), META_CHECK_INTERVAL)
   },
   /**
-   * Reload catalog (and clear series cache) when the server dataset changed
+   * Reload everything when a meta.json generated_at changed
    */
   async checkForUpdates({ state, dispatch }) {
     try {
-      const meta = await getJson('agri/meta')
-      const changed = Object.keys(meta).some(
-        borsa =>
+      const borse = getAgriBorse()
+      const metas = await Promise.all(
+        borse.map(borsa => fetchAgriMeta(fetchText, borsa))
+      )
+      const changed = borse.some(
+        (borsa, index) =>
           !state.meta[borsa] ||
-          state.meta[borsa].meta.generated_at !== meta[borsa].meta.generated_at
+          !metas[index] ||
+          state.meta[borsa].meta.generated_at !== metas[index].generated_at
       )
 
       if (changed) {
@@ -133,82 +141,46 @@ const actions = {
    * Last two quoted observations of each market (/agri/latest)
    */
   fetchLatest(_context, markets: string[]): Promise<AgriLatest> {
-    if (!markets.length) {
-      return Promise.resolve({})
-    }
-
-    return getJson(
-      'agri/latest?markets=' + markets.map(encodeURIComponent).join(',')
-    )
+    return fromDataset(dataset => dataset.latest(markets))
   },
   /**
    * Rows of the last `weeks` weeks before the last quotation of each market
-   * (/agri/recent), requested in chunks of 400 markets
+   * (/agri/recent)
    */
-  async fetchRecent(
+  fetchRecent(
     _context,
     { markets, weeks = 53 }: { markets: string[]; weeks?: number }
   ): Promise<{ [market: string]: [string, number | null, number | null][] }> {
-    const output = {}
-
-    for (let i = 0; i < markets.length; i += 400) {
-      const chunk = markets.slice(i, i + 400)
-
-      Object.assign(
-        output,
-        await getJson(
-          `agri/recent?weeks=${weeks}&markets=` +
-            chunk.map(encodeURIComponent).join(',')
-        )
-      )
-    }
-
-    return output
+    return fromDataset(dataset => dataset.recent(markets, weeks))
   },
   /**
    * One bulletin (ISO week) vs the previous one (/agri/bulletin/:borsa)
    */
   fetchBulletin(_context, { borsa, date }: { borsa: string; date?: string }) {
-    return getJson(
-      `agri/bulletin/${encodeURIComponent(borsa)}` +
-        (date ? `?date=${encodeURIComponent(date)}` : '')
-    )
+    return fromDataset(dataset => dataset.bulletin(borsa, date || undefined))
   },
   /**
    * Rows of revisions.csv (/agri/revisions/:borsa)
    */
   fetchRevisions(_context, borsa: string) {
-    return getJson(`agri/revisions/${encodeURIComponent(borsa)}`)
+    return fromDataset(dataset => dataset.revisions(borsa))
   },
   /**
    * Raw series [[date, low, high], ...] of a market (null = not published)
    */
   fetchSeries(_context, market: string): Promise<AgriSeries> {
-    if (!seriesCache[market]) {
-      seriesCache[market] = getJson(
-        'agri/series/' + encodeURIComponent(market)
-      ).catch(error => {
-        delete seriesCache[market]
-        throw error
-      })
-    }
-
-    return seriesCache[market]
+    return fromDataset(dataset => dataset.series(market))
   },
   async load({ commit }) {
     commit('SET_STATUS', 'loading')
 
-    for (const key in seriesCache) {
-      delete seriesCache[key]
-    }
-
     try {
-      const [catalog, meta] = await Promise.all([
-        getJson('agri/catalog'),
-        getJson('agri/meta')
-      ])
+      const dataset = await loadAgriDataset(fetchText, getAgriBorse())
 
-      commit('SET_DATA', { catalog, meta })
+      setAgriDataset(dataset)
+      // what aggr-server /products returned: markets with history
+      commit('app/SET_HISTORICAL_MARKETS', dataset.markets(), { root: true })
+      commit('SET_DATA', { catalog: dataset.catalog(), meta: dataset.meta() })
       commit('SET_STATUS', 'ready')
     } catch (error) {
       console.error('[agri] failed to load catalog', error)

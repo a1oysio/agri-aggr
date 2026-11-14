@@ -116,7 +116,7 @@ export function requestExchangeProductsData(
   forceFetch = false
 ) {
   if (isAgriExchange(exchangeId)) {
-    // product codes come from aggr-server /products (historicalMarkets)
+    // product codes come from the agri catalog (historicalMarkets)
     const prefix = exchangeId + ':'
 
     return Promise.resolve(

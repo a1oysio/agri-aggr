@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   VITE_APP_PUBLIC_VAPID_KEY: string
   VITE_APP_BASE_PATH: string
   VITE_APP_VERSION: string
+  VITE_APP_AGRI_DATA_URL: string
+  VITE_APP_ENABLE_BOLOGNA: string
 }
 
 interface ImportMeta {

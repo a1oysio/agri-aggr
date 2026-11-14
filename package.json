@@ -13,8 +13,7 @@
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "clean": "rm -rf node_modules && npm cache clean -f",
-    "serve:dist": "node ./dist-server/index.mjs",
-    "deploy": "node scripts/gh-pages-deploy.mjs"
+    "serve:dist": "node ./dist-server/index.mjs"
   },
   "dependencies": {
     "@mdi/font": "^5.6.55",

@@ -37,8 +37,7 @@
       <div class="form-group">
         <p v-if="locked" class="mt0">
           Condizioni di riuso non verificate: per attivarla serve
-          <code>VITE_APP_ENABLE_BOLOGNA=true</code> nel frontend e
-          <code>enableBologna: true</code> sul server.
+          <code>VITE_APP_ENABLE_BOLOGNA=true</code> nella build.
         </p>
         <template v-if="meta">
           <div v-if="meta.exchange.publisher">

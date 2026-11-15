@@ -43,7 +43,12 @@
           <tr
             v-for="row of rows"
             :key="row.market"
-            :class="[row.stale && '-stale', !row.change && '-unquoted']"
+            :class="[
+              row.stale && '-stale',
+              !row.change && '-unquoted',
+              row.band && '-band -fx-' + row.band.effect
+            ]"
+            :style="row.band && { '--band-color': row.bandColor }"
           >
             <td class="pane-watchlist__name" :title="row.title" v-tippy>
               <div>
@@ -81,7 +86,12 @@ import { Component, Mixins, Watch } from 'vue-property-decorator'
 
 import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '../panes/PaneHeader.vue'
-import { QuoteChange, computeQuoteChange } from '@/utils/agriAnalysis'
+import {
+  ChangeBand,
+  QuoteChange,
+  computeQuoteChange,
+  pickBand
+} from '@/utils/agriAnalysis'
 import { isAgriMarket } from '@/services/productsService'
 import { AgriLatest } from '@/store/agri'
 
@@ -136,6 +146,8 @@ interface WatchlistRow {
   absText: string
   pctText: string
   title: string
+  band: ChangeBand | null
+  bandColor: string
 }
 
 @Component({
@@ -181,6 +193,11 @@ export default class Watchlist extends Mixins(PaneMixin) {
     return this.$store.state[this.paneId].showBorsa
   }
 
+  get bands(): ChangeBand[] {
+    const state = this.$store.state[this.paneId]
+    return state.animateRows ? state.bands : []
+  }
+
   get generatedAt() {
     return Object.values(this.$store.state.agri.meta)
       .map((meta: any) => meta.meta.generated_at)
@@ -213,7 +230,9 @@ export default class Watchlist extends Mixins(PaneMixin) {
         priceText: '—',
         absText: '',
         pctText: '',
-        title: ''
+        title: '',
+        band: null,
+        bandColor: ''
       }
 
       if (change) {
@@ -226,6 +245,13 @@ export default class Watchlist extends Mixins(PaneMixin) {
 
         if (change.pct !== null) {
           row.pctText = pctFormat.format(change.pct) + '%'
+        }
+
+        // no background on products not quoted recently (old news)
+        row.band = row.stale ? null : pickBand(change.pct, this.bands)
+
+        if (row.band) {
+          row.bandColor = change.pct > 0 ? row.band.upColor : row.band.downColor
         }
       }
 
@@ -337,6 +363,56 @@ export default class Watchlist extends Mixins(PaneMixin) {
 }
 </script>
 
+<style lang="scss">
+@keyframes band-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes band-wave {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 50vw 0;
+  }
+}
+
+@keyframes band-shimmer {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 50vw 0;
+  }
+}
+
+@keyframes band-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+// keep the colors, drop the motion
+#app.-no-animations .pane-watchlist tr.-band td:before {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane-watchlist tr.-band td:before {
+    animation: none !important;
+  }
+}
+</style>
+
 <style lang="scss" scoped>
 .pane-watchlist {
   display: flex;
@@ -409,9 +485,66 @@ export default class Watchlist extends Mixins(PaneMixin) {
       color: var(--theme-sell-base);
     }
 
+    // the background already tells the direction (and the sign is in the
+    // text): green on green would be unreadable
+    tr.-band td.-up,
+    tr.-band td.-down {
+      color: var(--theme-color-base);
+    }
+
     tr.-stale td,
     tr.-unquoted td {
       opacity: 0.5;
+    }
+
+    // band background behind the text: one layer per cell (a pseudo element
+    // on <tr> becomes an extra table cell). Wave / shimmer use a fixed
+    // attachment so the gradient runs continuous across the cells.
+    tr.-band td {
+      position: relative;
+      z-index: 0;
+
+      &:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-color: var(--band-color);
+      }
+    }
+
+    tr.-fx-pulse td:before {
+      animation: band-pulse 2s ease-in-out infinite;
+    }
+
+    tr.-fx-wave td:before {
+      background-color: transparent;
+      background-image: linear-gradient(
+        90deg,
+        var(--band-color) 0%,
+        transparent 50%,
+        var(--band-color) 100%
+      );
+      background-attachment: fixed;
+      background-size: 50vw 100%;
+      animation: band-wave 3s linear infinite;
+    }
+
+    tr.-fx-shimmer td:before {
+      background-image: linear-gradient(
+        110deg,
+        transparent 40%,
+        rgba(255, 255, 255, 0.25) 50%,
+        transparent 60%
+      );
+      background-attachment: fixed;
+      background-size: 50vw 100%;
+      animation: band-shimmer 2.5s linear infinite;
+    }
+
+    tr.-fx-flash td:before {
+      animation: band-flash 0.8s steps(2, jump-none) infinite;
     }
 
     tbody tr:hover {

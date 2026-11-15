@@ -168,6 +168,41 @@ export function computeQuoteChange(
   return change
 }
 
+export type BandEffect = 'none' | 'pulse' | 'wave' | 'shimmer' | 'flash'
+
+export interface ChangeBand {
+  id: string
+  minPct: number // threshold on |change %|
+  upColor: string
+  downColor: string
+  effect: BandEffect
+}
+
+/**
+ * Band of a % change: the one with the highest minPct <= |pct|, or null.
+ * The % is rounded to 2 decimals first, as shown in the watchlist, so that a
+ * row showing +3,00% always reaches the 3% band.
+ */
+export function pickBand(
+  pct: number | null,
+  bands: ChangeBand[]
+): ChangeBand | null {
+  if (pct === null || !isFinite(pct)) {
+    return null
+  }
+
+  const value = Math.round(Math.abs(pct) * 100) / 100
+  let picked: ChangeBand | null = null
+
+  for (const band of bands) {
+    if (value >= band.minPct && (!picked || band.minPct > picked.minPct)) {
+      picked = band
+    }
+  }
+
+  return picked
+}
+
 /**
  * ISO 8601 week of a YYYY-MM-DD date (weeks start on monday, week 1 contains
  * the first thursday of the year). Each product has at most one observation

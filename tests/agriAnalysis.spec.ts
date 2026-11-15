@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'fs'
 import { join } from 'path'
 
 import {
+  pickBand,
   RawPoint,
   computeMonthlyReturns,
   computeQuoteChange,
@@ -518,5 +519,36 @@ describe('summarizeBulletin', () => {
     })) as any
     expect(summarizeBulletin(same, 'mid', 3).identical).toBe(true)
     expect(summarizeBulletin(same, 'mid', 4).identical).toBe(false)
+  })
+})
+
+describe('pickBand', () => {
+  const band = (id: string, minPct: number) => ({
+    id,
+    minPct,
+    upColor: 'green',
+    downColor: 'red',
+    effect: 'none' as const
+  })
+  // not sorted on purpose
+  const bands = [band('c', 5), band('a', 1), band('b', 3)]
+
+  test('highest band reached by |pct|, sign ignored', () => {
+    expect(pickBand(1, bands).id).toBe('a')
+    expect(pickBand(4.99, bands).id).toBe('b')
+    expect(pickBand(-5, bands).id).toBe('c')
+    expect(pickBand(-12, bands).id).toBe('c')
+  })
+
+  test('below the lowest band, zero, null => no band', () => {
+    expect(pickBand(0.99, bands)).toBe(null)
+    expect(pickBand(0, bands)).toBe(null)
+    expect(pickBand(null, bands)).toBe(null)
+    expect(pickBand(3, [])).toBe(null)
+  })
+
+  test('compares the % rounded as displayed (2 decimals)', () => {
+    expect(pickBand(2.996, bands).id).toBe('b') // shown as +3,00%
+    expect(pickBand(2.994, bands).id).toBe('a') // shown as +2,99%
   })
 })

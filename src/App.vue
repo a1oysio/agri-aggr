@@ -18,7 +18,6 @@
       <div class="app__layout">
         <Panes />
       </div>
-      <AgriAttribution />
     </div>
   </div>
   <div id="app" v-else>
@@ -44,7 +43,6 @@ import Notices from '@/components/framework/Notices.vue'
 import Menu from '@/components/Menu.vue'
 
 import Panes from '@/components/panes/Panes.vue'
-import AgriAttribution from '@/components/AgriAttribution.vue'
 
 import upFavicon from '@/assets/up.png'
 import downFavicon from '@/assets/down.png'
@@ -63,8 +61,7 @@ import { pathToBase64 } from './utils/helpers'
     Menu,
     Notices,
     Panes,
-    Loader,
-    AgriAttribution
+    Loader
   },
   watch: {
     '$store.state.panes.marketsListeners'(newMarkets, previousMarkets) {
@@ -172,13 +169,9 @@ export default class App extends Vue {
       }
 
       this.price = formatMarketPrice(price, this.mainPair)
-
-      window.document.title = this.mainPair + ' ' + this.price
     } else {
       this.price = null
       this.updateFavicon('neutral')
-
-      window.document.title = this.mainPair ? this.mainPair : 'AGGR'
     }
   }
 

@@ -44,7 +44,7 @@ import Component from 'vue-class-component'
 import VueGridLayout from 'vue-grid-layout'
 import PaneMixin from '@/mixins/paneMixin'
 
-import { ATTRIBUTION_HEIGHT, GRID_COLS } from '@/utils/constants'
+import { GRID_COLS } from '@/utils/constants'
 import { GridItem } from '@/utils/grid'
 
 @Component({
@@ -194,7 +194,7 @@ export default class Panes extends Vue {
     } else {
       this._resizeTimeout = null
 
-      this.rowHeight = (window.innerHeight - ATTRIBUTION_HEIGHT) / this.cols
+      this.rowHeight = window.innerHeight / this.cols
     }
   }
 }

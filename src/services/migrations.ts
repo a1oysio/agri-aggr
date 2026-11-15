@@ -349,5 +349,12 @@ export const workspaceUpgrades = {
     ) {
       workspace.states.settings.alertsColor = 'rgb(255, 0, 0)'
     }
+  },
+  8: (workspace: Workspace) => {
+    // Bologna was locked off until its reuse was confirmed: saved workspaces
+    // stored it as disabled
+    if (workspace.states.exchanges && workspace.states.exchanges.BOLOGNA) {
+      workspace.states.exchanges.BOLOGNA.disabled = false
+    }
   }
 }

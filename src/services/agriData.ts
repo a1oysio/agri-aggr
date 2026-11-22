@@ -1,6 +1,6 @@
 /**
- * In-browser reader of the prezzi-agricoli dataset
- * (https://github.com/a1oysio/prezzi-agricoli), replacing aggr-server.
+ * In-browser reader of the Datini dataset
+ * (https://github.com/a1oysio/datini, ex prezzi-agricoli), replacing aggr-server.
  *
  * Port of aggr-server src/agri/dataset.js, src/storage/agri.js and
  * src/agri/routes.js: every function returns the same JSON the matching
@@ -742,7 +742,7 @@ export function getAgriBorse() {
 }
 
 export const DEFAULT_AGRI_DATA_URL =
-  'https://raw.githubusercontent.com/a1oysio/prezzi-agricoli/main/dataset/'
+  'https://raw.githubusercontent.com/a1oysio/datini/main/dataset/'
 
 let current: AgriDataset | null = null
 

@@ -1,6 +1,6 @@
 name: Pubblica su GitHub Pages
 
-# The site reads the prices from prezzi-agricoli at runtime: a rebuild is
+# The site reads the prices from Datini (a1oysio/datini) at runtime: a rebuild is
 # needed only when the code changes, not when the data is updated.
 on:
   push:

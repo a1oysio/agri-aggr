@@ -14,7 +14,7 @@ import {
 
 // port of aggr-server/test/agri.test.js (same fixtures, same expectations)
 const FIXTURES = path.join(__dirname, 'fixtures/dataset')
-const REAL_DATASET = path.join(__dirname, '../../prezzi-agricoli/dataset')
+const REAL_DATASET = path.join(__dirname, '../../datini/dataset')
 
 const sec = (date: string) => dateToMs(date) / 1000
 const ALL = { from: 0, to: Date.UTC(2100, 0, 1) }
@@ -345,7 +345,7 @@ describe('/agri/* equivalents (fixtures)', () => {
 })
 
 describe.skipIf(!fs.existsSync(REAL_DATASET))(
-  'real prezzi-agricoli dataset',
+  'real datini dataset',
   () => {
     let dataset: AgriDataset
 

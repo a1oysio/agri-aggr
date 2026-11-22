@@ -1,6 +1,6 @@
 /**
  * In-browser reader of the Datini dataset
- * (https://github.com/a1oysio/datini, ex prezzi-agricoli), replacing aggr-server.
+ * (https://github.com/a1oysio/datini), replacing aggr-server.
  *
  * Port of aggr-server src/agri/dataset.js, src/storage/agri.js and
  * src/agri/routes.js: every function returns the same JSON the matching

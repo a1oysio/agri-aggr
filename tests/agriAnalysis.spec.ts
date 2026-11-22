@@ -76,7 +76,7 @@ describe('computeMonthlyReturns', () => {
   })
 })
 
-const REAL = join(__dirname, '../../prezzi-agricoli/dataset/verona/prices')
+const REAL = join(__dirname, '../../datini/dataset/verona/prices')
 
 describe.skipIf(!existsSync(REAL))('real data VERONA:4', () => {
   test('January 2025 matches the CSV rows', () => {

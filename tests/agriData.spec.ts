@@ -344,70 +344,135 @@ describe('/agri/* equivalents (fixtures)', () => {
   })
 })
 
+describe.skipIf(!fs.existsSync(REAL_DATASET))('real datini dataset', () => {
+  let dataset: AgriDataset
+
+  beforeAll(async () => {
+    dataset = await load(['verona', 'bologna'], REAL_DATASET)
+  })
+
+  test('VERONA:4 Grano Fino on 2025-01-13 => low 249, high 250', () => {
+    const out = dataset.historical({
+      from: dateToMs('2025-01-13'),
+      to: dateToMs('2025-01-20'),
+      timeframe: TIMEFRAMES.WEEK,
+      markets: ['VERONA:4']
+    })
+    const c = out.columns as { [name: string]: number }
+
+    expect(out.results.length).toBe(1)
+    expect(out.results[0][c.low]).toBe(249)
+    expect(out.results[0][c.high]).toBe(250)
+    expect(out.results[0][c.time]).toBe(sec('2025-01-13'))
+  })
+
+  for (const borsa of ['verona', 'bologna']) {
+    test(`${borsa}: products and quoted rows match the CSV`, () => {
+      const dir = path.join(REAL_DATASET, borsa)
+      const products = parseCsv(
+        fs.readFileSync(path.join(dir, 'products.csv'), 'utf8')
+      )
+      const prefix = borsa.toUpperCase() + ':'
+
+      expect(dataset.markets().filter(m => m.startsWith(prefix)).length).toBe(
+        products.length
+      )
+
+      // every year file listed in meta.json was read
+      let rows = 0
+      let quoted = 0
+      for (const file of fs.readdirSync(path.join(dir, 'prices'))) {
+        for (const r of parseCsv(
+          fs.readFileSync(path.join(dir, 'prices', file), 'utf8')
+        )) {
+          rows++
+          if (r.low !== '' || r.high !== '') quoted++
+        }
+      }
+
+      const exchange = dataset.exchanges[borsa]
+      const points = Object.values(exchange.prices).flat()
+      expect(points.length).toBe(rows)
+
+      const barsCount = Object.keys(exchange.products).reduce(
+        (acc, code) =>
+          acc +
+          dataset.historical({
+            ...ALL,
+            timeframe: TIMEFRAMES.WEEK,
+            markets: [prefix + code]
+          }).results.length,
+        0
+      )
+      expect(barsCount).toBe(quoted)
+    })
+  }
+})
+
 describe.skipIf(!fs.existsSync(REAL_DATASET))(
-  'real datini dataset',
+  'real datini dataset: foggia and verona-energia',
   () => {
     let dataset: AgriDataset
 
     beforeAll(async () => {
-      dataset = await load(['verona', 'bologna'], REAL_DATASET)
+      dataset = await load(
+        ['foggia', 'foggia_olivicoli', 'verona_energia'],
+        REAL_DATASET
+      )
     })
 
-    test('VERONA:4 Grano Fino on 2025-01-13 => low 249, high 250', () => {
-      const out = dataset.historical({
-        from: dateToMs('2025-01-13'),
-        to: dateToMs('2025-01-20'),
-        timeframe: TIMEFRAMES.WEEK,
-        markets: ['VERONA:4']
-      })
-      const c = out.columns as { [name: string]: number }
-
-      expect(out.results.length).toBe(1)
-      expect(out.results[0][c.low]).toBe(249)
-      expect(out.results[0][c.high]).toBe(250)
-      expect(out.results[0][c.time]).toBe(sec('2025-01-13'))
-    })
-
-    for (const borsa of ['verona', 'bologna']) {
-      test(`${borsa}: products and quoted rows match the CSV`, () => {
-        const dir = path.join(REAL_DATASET, borsa)
+    test('foggia folders load under FOGGIA / FOGGIA_OLIVICOLI', () => {
+      for (const [borsa, prefix] of [
+        ['foggia', 'FOGGIA:'],
+        ['foggia-olivicoli', 'FOGGIA_OLIVICOLI:']
+      ]) {
         const products = parseCsv(
-          fs.readFileSync(path.join(dir, 'products.csv'), 'utf8')
+          fs.readFileSync(
+            path.join(REAL_DATASET, borsa, 'products.csv'),
+            'utf8'
+          )
         )
-        const prefix = borsa.toUpperCase() + ':'
-
         expect(dataset.markets().filter(m => m.startsWith(prefix)).length).toBe(
           products.length
         )
+      }
+    })
 
-        // every year file listed in meta.json was read
-        let rows = 0
-        let quoted = 0
-        for (const file of fs.readdirSync(path.join(dir, 'prices'))) {
-          for (const r of parseCsv(
-            fs.readFileSync(path.join(dir, 'prices', file), 'utf8')
-          )) {
-            rows++
-            if (r.low !== '' || r.high !== '') quoted++
-          }
-        }
-
-        const exchange = dataset.exchanges[borsa]
-        const points = Object.values(exchange.prices).flat()
-        expect(points.length).toBe(rows)
-
-        const barsCount = Object.keys(exchange.products).reduce(
-          (acc, code) =>
-            acc +
-            dataset.historical({
-              ...ALL,
-              timeframe: TIMEFRAMES.WEEK,
-              markets: [prefix + code]
-            }).results.length,
-          0
+    test('energy: one series per value, low = high = the CSV value', () => {
+      const row = parseCsv(
+        fs.readFileSync(
+          path.join(REAL_DATASET, 'verona-energia/prices/2026.csv'),
+          'utf8'
         )
-        expect(barsCount).toBe(quoted)
-      })
-    }
+      ).find(r => r.date === '2026-01-15' && r.code === '583')
+      const point = (id: string) =>
+        dataset
+          .series(`VERONA_ENERGIA:583-${id}`)
+          .points.find(p => p[0] === '2026-01-15')
+
+      expect(point('netto')).toEqual(['2026-01-15', +row.price, +row.price])
+      expect(point('accisa')).toEqual([
+        '2026-01-15',
+        +row.price_with_excise,
+        +row.price_with_excise
+      ])
+      expect(point('consumo')).toEqual([
+        '2026-01-15',
+        +row.consumer_price,
+        +row.consumer_price
+      ])
+      expect(dataset.series('VERONA_ENERGIA:583-netto').name).toContain(
+        'prezzo netto'
+      )
+      expect(() => dataset.series('VERONA_ENERGIA:583')).toThrow()
+    })
+
+    test('energy revisions: only the changed values', () => {
+      const revisions = dataset
+        .revisions('verona_energia')
+        .filter(r => r.issue === 1459 && r.date === '2026-10-15')
+      expect(revisions.some(r => r.code === '590-consumo')).toBe(true)
+      expect(revisions.some(r => r.code === '590-netto')).toBe(false)
+    })
   }
 )

@@ -363,7 +363,8 @@ export default {
       this.$store.dispatch('agri/load')
     },
     borsaShort(borsa: string) {
-      return borsa === 'verona' ? 'VR' : borsa === 'bologna' ? 'BO' : borsa
+      const meta = this.$store.state.agri.meta[borsa]
+      return (meta && meta.meta.exchange_code) || borsa
     },
     formatDate(date: string) {
       if (!date) {

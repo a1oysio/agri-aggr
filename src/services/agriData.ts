@@ -240,13 +240,44 @@ export function buildBars(
   ])
 }
 
+/**
+ * Energy datasets (verona-energia) have no low/high but a net price, a price
+ * with excise and a consumer price: one series each (code-suffix, low = high),
+ * as the Datini site does (pipeline/energia.py for_site)
+ */
+const ENERGY_SERIES = [
+  ['netto', 'price', 'prezzo netto'],
+  ['accisa', 'price_with_excise', 'con accisa'],
+  ['consumo', 'consumer_price', 'al consumo, IVA inclusa']
+]
+
+/** [code, low, high] of one CSV row (low/high, or the 3 energy series) */
+function rowSeries(r, suffix = '') {
+  if (r['price' + suffix] === undefined) {
+    return [
+      [r.code, parseNumber(r['low' + suffix]), parseNumber(r['high' + suffix])]
+    ]
+  }
+
+  return ENERGY_SERIES.map(([id, column]) => {
+    const value = parseNumber(r[column + suffix])
+    return [`${r.code}-${id}`, value, value]
+  })
+}
+
+/** borsa id (verona_energia) -> dataset folder (verona-energia) */
+export function borsaFolder(borsa: string) {
+  return borsa.replace(/_/g, '-')
+}
+
 async function loadExchange(fetchText: FetchText, borsa: string) {
   const prefix = borsa.toUpperCase()
+  const folder = borsaFolder(borsa)
   const required = async (file: string) => {
-    const text = await fetchText(`${borsa}/${file}`)
+    const text = await fetchText(`${folder}/${file}`)
 
     if (text === null) {
-      throw new Error(`${borsa}/${file} non trovato`)
+      throw new Error(`${folder}/${file} non trovato`)
     }
 
     return text
@@ -256,8 +287,8 @@ async function loadExchange(fetchText: FetchText, borsa: string) {
     await Promise.all([
       required('products.csv'),
       required('meta.json'),
-      fetchText(`${borsa}/exchange.json`),
-      fetchText(`${borsa}/revisions.csv`)
+      fetchText(`${folder}/exchange.json`),
+      fetchText(`${folder}/revisions.csv`)
     ])
   const meta = JSON.parse(metaText)
   const products = {}
@@ -292,7 +323,7 @@ async function loadExchange(fetchText: FetchText, borsa: string) {
     const texts = await Promise.all(
       years.map(year =>
         optional
-          ? fetchText(`${borsa}/${sub}/${year}.csv`)
+          ? fetchText(`${folder}/${sub}/${year}.csv`)
           : required(`${sub}/${year}.csv`)
       )
     )
@@ -303,10 +334,12 @@ async function loadExchange(fetchText: FetchText, borsa: string) {
       }
 
       for (const r of parseCsv(text)) {
-        if (!series[r.code]) {
-          series[r.code] = []
+        for (const [code, low, high] of rowSeries(r)) {
+          if (!series[code]) {
+            series[code] = []
+          }
+          series[code].push([r.date, low, high])
         }
-        series[r.code].push([r.date, parseNumber(r.low), parseNumber(r.high)])
       }
     }
 
@@ -323,20 +356,48 @@ async function loadExchange(fetchText: FetchText, borsa: string) {
     meta.n_averages ? readSeries('averages', true) : Promise.resolve({})
   ])
 
-  const revisions =
-    revisionsText === null
-      ? []
-      : parseCsv(revisionsText).map(r => ({
-          detected_at: r.detected_at,
-          issue: parseNumber(r.issue),
-          date: r.date,
-          code: r.code,
-          market: `${prefix}:${r.code}`,
-          low_old: parseNumber(r.low_old),
-          high_old: parseNumber(r.high_old),
-          low_new: parseNumber(r.low_new),
-          high_new: parseNumber(r.high_new)
-        }))
+  // energy: products.csv has one row per code, the prices one series per value
+  for (const code of Object.keys(products)) {
+    if (!prices[code] && prices[`${code}-${ENERGY_SERIES[0][0]}`]) {
+      for (const [id, , label] of ENERGY_SERIES) {
+        products[`${code}-${id}`] = {
+          ...products[code],
+          market: `${prefix}:${code}-${id}`,
+          code: `${code}-${id}`,
+          name: `${products[code].name} · ${label}`
+        }
+      }
+      delete products[code]
+    }
+  }
+
+  const revisions = []
+
+  for (const r of revisionsText === null ? [] : parseCsv(revisionsText)) {
+    const before = rowSeries(r, '_old')
+    const after = rowSeries(r, '_new')
+
+    before.forEach(([code, low_old, high_old], i) => {
+      const [, low_new, high_new] = after[i]
+
+      // energy: only the values that changed
+      if (before.length > 1 && low_old === low_new) {
+        return
+      }
+
+      revisions.push({
+        detected_at: r.detected_at,
+        issue: parseNumber(r.issue),
+        date: r.date,
+        code,
+        market: `${prefix}:${code}`,
+        low_old,
+        high_old,
+        low_new,
+        high_new
+      })
+    })
+  }
 
   return {
     borsa,
@@ -396,7 +457,7 @@ export class AgriDataset {
   }
 
   private resolve(market: string) {
-    const match = typeof market === 'string' && market.match(/^([A-Z]+):(.+)$/)
+    const match = typeof market === 'string' && market.match(/^([A-Z_]+):(.+)$/)
 
     if (!match) {
       return null
@@ -710,7 +771,7 @@ export async function loadAgriDataset(fetchText: FetchText, borse: string[]) {
 
 /** meta.json of one exchange, to check for updates without reloading all */
 export async function fetchAgriMeta(fetchText: FetchText, borsa: string) {
-  const text = await fetchText(`${borsa}/meta.json`)
+  const text = await fetchText(`${borsaFolder(borsa)}/meta.json`)
 
   return text === null ? null : JSON.parse(text)
 }
@@ -734,12 +795,22 @@ export function httpFetchText(baseUrl: string): FetchText {
   }
 }
 
-/** exchanges to read: Bologna reuse conditions are not verified, off by default */
+/** exchanges to read (VITE_APP_ENABLE_BOLOGNA=false turns Bologna off) */
 export function getAgriBorse() {
-  return ['verona'].concat(
-    import.meta.env.VITE_APP_ENABLE_BOLOGNA === 'true' ? ['bologna'] : []
+  return AGRI_BORSE.filter(
+    borsa =>
+      borsa !== 'bologna' || import.meta.env.VITE_APP_ENABLE_BOLOGNA === 'true'
   )
 }
+
+/** every Datini dataset: ids are the folders with _ instead of - */
+export const AGRI_BORSE = [
+  'verona',
+  'bologna',
+  'foggia',
+  'foggia_olivicoli',
+  'verona_energia'
+]
 
 export const DEFAULT_AGRI_DATA_URL =
   'https://raw.githubusercontent.com/a1oysio/datini/main/dataset/'

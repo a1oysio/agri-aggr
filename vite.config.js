@@ -30,7 +30,13 @@ process.env.VITE_APP_BUILD_DATE =
 // agricultural exchanges (historical only, CSV read in the browser).
 // Crypto exchanges were removed; the exchange on/off mechanism is kept to
 // pick the borsa.
-process.env.VITE_APP_EXCHANGES = ['VERONA', 'BOLOGNA']
+process.env.VITE_APP_EXCHANGES = [
+  'VERONA',
+  'BOLOGNA',
+  'FOGGIA',
+  'FOGGIA_OLIVICOLI',
+  'VERONA_ENERGIA'
+]
 
 export default defineConfig(({ mode }) => {
   const env = {

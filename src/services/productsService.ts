@@ -34,7 +34,13 @@ const PARSE_MARKET_REGEX = /([^:]*):(.*)/
  * Their markets (ex: VERONA:4) are historical only: no realtime connection,
  * no worker exchange.
  */
-export const AGRI_EXCHANGES = ['VERONA', 'BOLOGNA']
+export const AGRI_EXCHANGES = [
+  'VERONA',
+  'BOLOGNA',
+  'FOGGIA',
+  'FOGGIA_OLIVICOLI',
+  'VERONA_ENERGIA'
+]
 
 export function isAgriExchange(exchangeId: string) {
   return AGRI_EXCHANGES.indexOf(exchangeId) !== -1

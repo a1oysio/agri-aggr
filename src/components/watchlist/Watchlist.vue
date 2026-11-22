@@ -223,7 +223,10 @@ export default class Watchlist extends Mixins(PaneMixin) {
         name: product ? product.name : market,
         category: product ? product.category : '',
         borsaShort:
-          borsa === 'VERONA' ? 'VR' : borsa === 'BOLOGNA' ? 'BO' : borsa,
+          (this.$store.state.agri.meta[borsa.toLowerCase()] &&
+            this.$store.state.agri.meta[borsa.toLowerCase()].meta
+              .exchange_code) ||
+          borsa,
         change,
         stale: !!change && change.last.date < staleLimit,
         direction: '',

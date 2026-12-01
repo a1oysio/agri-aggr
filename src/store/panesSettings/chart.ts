@@ -1,3 +1,4 @@
+import defaultIndicators from '@/store/defaultIndicators.json'
 import dialogService from '@/services/dialogService'
 import workspacesService from '@/services/workspacesService'
 import {
@@ -157,6 +158,23 @@ const actions = {
       }
 
       scheduleSync(state)
+    }
+
+    // indicators saved before an option existed (e.g. useTPO) miss the key,
+    // and the options list only shows keys that are present
+    for (const id of indicatorsIds) {
+      const saved = state.indicators[id]
+      const defaults = (defaultIndicators as any)[saved.libraryId]
+
+      if (!defaults || !saved.options) {
+        continue
+      }
+
+      for (const key in defaults.options) {
+        if (typeof saved.options[key] === 'undefined') {
+          Vue.set(saved.options, key, defaults.options[key])
+        }
+      }
     }
 
     if (state.indicatorOrder.length !== indicatorsIds.length) {

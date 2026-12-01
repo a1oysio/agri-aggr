@@ -303,12 +303,6 @@ export default class TpoOverlay {
     const positions = new Map(target.bars.map((b, i) => [b, i]))
 
     for (const level of profile.levels) {
-      const row = this.rowHeight(target.api, level.price, tick)
-
-      if (!row) {
-        continue
-      }
-
       const color = options.tpoColored
         ? tpoHeatColor(level.periods.length / profile.maxCount)
         : FLAT_COLOR
@@ -317,18 +311,23 @@ export default class TpoOverlay {
         const bar = bars[period]
         const x = timeScale.timeToCoordinate(bar.time)
 
-        if (x === null) {
+        // cell clipped to the real low / high of the bar (the grid slot can
+        // reach up to one tick beyond them)
+        const top = Math.min(level.price + tick, Math.max(bar.low, bar.high))
+        const bottom = Math.max(level.price, Math.min(bar.low, bar.high))
+        const y1 = target.api.priceToCoordinate(top)
+        const y2 = target.api.priceToCoordinate(bottom)
+
+        if (x === null || y1 === null || y2 === null) {
           continue
         }
 
-        // one level of this bar only: periods index the visible bars, a bar covers
-        // each of its levels once
         this.fillBlock(
           ctx,
           x - barWidth / 2,
-          row.y,
+          y1,
           barWidth,
-          row.h,
+          Math.abs(y2 - y1),
           color,
           options.tpoLetters ? tpoLetter(positions.get(bar)) : undefined
         )

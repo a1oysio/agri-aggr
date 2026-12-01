@@ -71,6 +71,22 @@ function validRange(bar: { low?: number; high?: number }) {
 const levelIndex = (price: number, tick: number) =>
   Math.floor(price / tick + 1e-9)
 
+/**
+ * Highest level of a bar. A high exactly on a grid line does not open the
+ * level above it (that cell would sit entirely over the real maximum); a
+ * single-value bar (low == high) keeps its one level.
+ */
+function topLevelIndex(lo: number, hi: number, tick: number) {
+  const x = hi / tick
+  const r = Math.round(x)
+
+  if (hi > lo && Math.abs(x - r) < 1e-9) {
+    return Math.max(r - 1, levelIndex(lo, tick))
+  }
+
+  return levelIndex(hi, tick)
+}
+
 export function computeTpo(
   bars: { low?: number; high?: number }[],
   tick: number,
@@ -99,7 +115,7 @@ export function computeTpo(
 
   for (const [lo, hi] of ranges) {
     first = Math.min(first, levelIndex(lo, tick))
-    last = Math.max(last, levelIndex(hi, tick))
+    last = Math.max(last, topLevelIndex(lo, hi, tick))
   }
 
   const levels: TpoLevel[] = []
@@ -109,7 +125,7 @@ export function computeTpo(
   }
 
   ranges.forEach(([lo, hi], period) => {
-    for (let i = levelIndex(lo, tick); i <= levelIndex(hi, tick); i++) {
+    for (let i = levelIndex(lo, tick); i <= topLevelIndex(lo, hi, tick); i++) {
       levels[i - first].periods.push(period)
     }
   })

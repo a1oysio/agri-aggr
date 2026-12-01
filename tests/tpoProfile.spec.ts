@@ -11,8 +11,8 @@ describe('computeTpo', () => {
       1
     )
 
-    expect(p.levels.map(l => l.price)).toEqual([10, 11, 12, 13])
-    expect(p.levels.map(l => l.periods)).toEqual([[0], [0, 1], [0, 1], [1]])
+    expect(p.levels.map(l => l.price)).toEqual([10, 11, 12])
+    expect(p.levels.map(l => l.periods)).toEqual([[0], [0, 1], [1]])
     expect(p.maxCount).toBe(2)
     expect(p.periods).toBe(2)
   })
@@ -35,7 +35,7 @@ describe('computeTpo', () => {
   test('low > high (Bologna two qualities) covers [min, max]', () => {
     const p = computeTpo([{ low: 12, high: 10 }], 1)
 
-    expect(p.levels.map(l => l.price)).toEqual([10, 11, 12])
+    expect(p.levels.map(l => l.price)).toEqual([10, 11])
   })
 
   test('single value bar fills one level', () => {
@@ -48,7 +48,7 @@ describe('computeTpo', () => {
   test('float ticks do not leak extra levels', () => {
     const p = computeTpo([{ low: 0.3, high: 0.6 }], 0.1)
 
-    expect(p.levels.map(l => Math.round(l.price * 10))).toEqual([3, 4, 5, 6])
+    expect(p.levels.map(l => Math.round(l.price * 10))).toEqual([3, 4, 5])
   })
 
   test('POC and value area', () => {
@@ -67,6 +67,32 @@ describe('computeTpo', () => {
 
   test('empty input gives null', () => {
     expect(computeTpo([], 1)).toBeNull()
+  })
+})
+
+describe('computeTpo extremes', () => {
+  test('high on a grid line does not open the level above', () => {
+    const p = computeTpo([{ low: 525, high: 530 }], 2.5)
+
+    expect(p.levels.map(l => l.price)).toEqual([525, 527.5])
+  })
+
+  test('high off the grid is in its own level', () => {
+    const p = computeTpo([{ low: 525, high: 531 }], 2.5)
+
+    expect(p.levels.map(l => l.price)).toEqual([525, 527.5, 530])
+  })
+
+  test('single value on a grid line keeps one level', () => {
+    const p = computeTpo([{ low: 530, high: 530 }], 2.5)
+
+    expect(p.levels.map(l => l.price)).toEqual([530])
+  })
+
+  test('low on the grid is unchanged', () => {
+    const p = computeTpo([{ low: 527.5, high: 528 }], 2.5)
+
+    expect(p.levels.map(l => l.price)).toEqual([527.5])
   })
 })
 

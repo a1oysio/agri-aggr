@@ -216,6 +216,20 @@ class WorkspacesService {
     const existing = await tx.store.getAllKeys()
     let added = 0
 
+    // price indicator saved before the TPO options existed
+    const savedPrice =
+      existing.indexOf('price') !== -1 && (await tx.store.get('price'))
+
+    if (
+      savedPrice &&
+      savedPrice.options &&
+      typeof savedPrice.options.useTPO === 'undefined'
+    ) {
+      const { useTPO, tpoColored, tpoLetters } = defaultIndicators.price.options
+      Object.assign(savedPrice.options, { useTPO, tpoColored, tpoLetters })
+      await tx.store.put(savedPrice)
+    }
+
     for (const id in defaultIndicators) {
       const indicator: IndicatorSettings = defaultIndicators[id]
 

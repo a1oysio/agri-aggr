@@ -356,5 +356,28 @@ export const workspaceUpgrades = {
     if (workspace.states.exchanges && workspace.states.exchanges.BOLOGNA) {
       workspace.states.exchanges.BOLOGNA.disabled = false
     }
+  },
+  9: (workspace: Workspace) => {
+    // TPO candles: new options of the price indicator
+    for (const paneId in workspace.states) {
+      const indicators =
+        workspace.states[paneId] && workspace.states[paneId].indicators
+
+      for (const id in indicators || {}) {
+        const options = indicators[id].options
+
+        if (
+          options &&
+          typeof options.useHeikinAshi !== 'undefined' &&
+          typeof options.useTPO === 'undefined'
+        ) {
+          Object.assign(options, {
+            useTPO: false,
+            tpoColored: true,
+            tpoLetters: true
+          })
+        }
+      }
+    }
   }
 }

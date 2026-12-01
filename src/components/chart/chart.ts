@@ -72,6 +72,7 @@ import {
 } from 'lightweight-charts'
 import { Trade } from '@/types/types'
 import ChartControl from './controls'
+import TpoOverlay from './tpoOverlay'
 import grouping from './grouping'
 import {
   build,
@@ -106,6 +107,7 @@ export default class Chart {
   chartControl: ChartControl
   chartInstance: IChartApi
   chartElement: HTMLElement
+  tpoOverlay: TpoOverlay
   loadedIndicators: LoadedIndicator[] = []
   panPrevented: boolean
   activeRenderer: Renderer
@@ -317,6 +319,8 @@ export default class Chart {
       chartOptions
     ) as IChartApi
 
+    this.tpoOverlay = new TpoOverlay(this)
+
     this.addPaneIndicators()
     this.updateWatermark()
     this.updateFontSize()
@@ -345,6 +349,8 @@ export default class Chart {
       return
     }
 
+    this.tpoOverlay.destroy()
+    this.tpoOverlay = null
     this.chartInstance = null
     this.chartElement.innerHTML = ''
   }
@@ -398,6 +404,10 @@ export default class Chart {
 
     if (key === 'priceScaleId') {
       this.ensurePriceScale(indicator.options)
+    }
+
+    if (this.tpoOverlay) {
+      this.tpoOverlay.sync()
     }
 
     if (indicator.model.options[key] && indicator.model.options[key].rebuild) {
@@ -1798,6 +1808,10 @@ export default class Chart {
           }
         }
       }
+    }
+
+    if (this.tpoOverlay) {
+      this.tpoOverlay.setData(seriesData)
     }
   }
 

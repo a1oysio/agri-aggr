@@ -19,8 +19,39 @@
       "wickUpColor": "rgb(223,211,144)",
       "wickDownColor": "rgb(239,67,82)",
       "useGaps": true,
-      "useHeikinAshi": false
+      "useHeikinAshi": false,
+      "useTPO": false,
+      "tpoColored": true,
+      "tpoLetters": true
     },
-    "description": "Barre min–max pubblicate dalla borsa; apertura e chiusura = punto medio (min+max)/2, calcolato"
+    "description": "Barre min–max pubblicate dalla borsa; apertura e chiusura = punto medio (min+max)/2, calcolato. Con useTPO le candele diventano blocchi TPO (una lettera per rilevazione, livelli tra min e max)"
+  },
+  "marketprofile": {
+    "enabled": true,
+    "name": "Market Profile",
+    "version": "3.8.4",
+    "script": "plotcandlestick(avg_ohlc_with_gaps(bar))",
+    "options": {
+      "priceScaleId": "right",
+      "priceFormat": {
+        "auto": true,
+        "precision": 1
+      },
+      "priceLineVisible": false,
+      "lastValueVisible": false,
+      "borderVisible": false,
+      "upColor": "rgba(0,0,0,0)",
+      "downColor": "rgba(0,0,0,0)",
+      "borderUpColor": "rgba(0,0,0,0)",
+      "borderDownColor": "rgba(0,0,0,0)",
+      "wickUpColor": "rgba(0,0,0,0)",
+      "wickDownColor": "rgba(0,0,0,0)",
+      "useLeftAxis": false,
+      "tpoColored": true,
+      "tpoLetters": true,
+      "tickSize": 0,
+      "profileWidth": 30
+    },
+    "description": "Profilo di mercato (TPO) delle rilevazioni visibili sullo schermo, ancorato all'asse prezzo destro (o sinistro con useLeftAxis). Una lettera per rilevazione; tickSize 0 = passo automatico; livello con più rilevazioni sovrapposte = POC (non tempo scambiato)"
   }
 }

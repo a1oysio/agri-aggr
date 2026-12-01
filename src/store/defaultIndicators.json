@@ -2,7 +2,7 @@
   "price": {
     "enabled": true,
     "name": "Prezzo",
-    "script": "var ohlc = options.useHeikinAshi ? \n    avg_heikinashi(bar) : \n    options.useGaps ? \n    avg_ohlc_with_gaps(bar) : \n    avg_ohlc(bar)\n\nplotcandlestick(ohlc)",
+    "script": "var ohlc = options.useHeikinAshi ? \n    avg_heikinashi(bar) : \n    options.useGaps ? \n    avg_ohlc_with_gaps(bar) : \n    avg_ohlc(bar)\n\nplotcandlestick(ohlc)\n\n// TPO (overlay, see tpoOverlay.ts): options.useTPO options.tpoColored options.tpoLetters",
     "options": {
       "priceScaleId": "right",
       "priceFormat": {
@@ -30,7 +30,7 @@
     "enabled": true,
     "name": "Market Profile",
     "version": "3.8.4",
-    "script": "plotcandlestick(avg_ohlc_with_gaps(bar))",
+    "script": "plotcandlestick(avg_ohlc_with_gaps(bar))\n\n// profile (overlay, see tpoOverlay.ts): options.useLeftAxis options.tpoColored options.tpoLetters options.tickSize options.profileWidth",
     "options": {
       "priceScaleId": "right",
       "priceFormat": {

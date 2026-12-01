@@ -1,6 +1,8 @@
 import defaultIndicators from '@/store/defaultIndicators.json'
 import dialogService from '@/services/dialogService'
-import workspacesService from '@/services/workspacesService'
+import workspacesService, {
+  upgradeDefaultScript
+} from '@/services/workspacesService'
 import {
   downloadAnything,
   randomString,
@@ -169,6 +171,8 @@ const actions = {
       if (!defaults || !saved.options) {
         continue
       }
+
+      upgradeDefaultScript(saved.libraryId, saved)
 
       for (const key in defaults.options) {
         if (typeof saved.options[key] === 'undefined') {

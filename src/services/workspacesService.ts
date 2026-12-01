@@ -216,18 +216,26 @@ class WorkspacesService {
     const existing = await tx.store.getAllKeys()
     let added = 0
 
-    // price indicator saved before the TPO options existed
-    const savedPrice =
-      existing.indexOf('price') !== -1 && (await tx.store.get('price'))
+    // default indicators saved before their TPO options / script references existed
+    for (const id of ['price', 'marketprofile']) {
+      const saved = existing.indexOf(id) !== -1 && (await tx.store.get(id))
 
-    if (
-      savedPrice &&
-      savedPrice.options &&
-      typeof savedPrice.options.useTPO === 'undefined'
-    ) {
-      const { useTPO, tpoColored, tpoLetters } = defaultIndicators.price.options
-      Object.assign(savedPrice.options, { useTPO, tpoColored, tpoLetters })
-      await tx.store.put(savedPrice)
+      if (!saved) {
+        continue
+      }
+
+      let changed = upgradeDefaultScript(id, saved)
+
+      for (const key in defaultIndicators[id].options) {
+        if (saved.options && typeof saved.options[key] === 'undefined') {
+          saved.options[key] = defaultIndicators[id].options[key]
+          changed = true
+        }
+      }
+
+      if (changed) {
+        await tx.store.put(saved)
+      }
     }
 
     for (const id in defaultIndicators) {
@@ -888,6 +896,34 @@ class WorkspacesService {
       notificationService.dismiss('legacy-redirection-notice')
     }
   }
+}
+
+/**
+ * The options list only shows keys referenced as options.<key> in the script:
+ * default indicators saved with their previous (unedited) script get the new one.
+ */
+const PREVIOUS_DEFAULT_SCRIPTS: { [libraryId: string]: string[] } = {
+  price: [
+    'var ohlc = options.useHeikinAshi ? \n    avg_heikinashi(bar) : \n    options.useGaps ? \n    avg_ohlc_with_gaps(bar) : \n    avg_ohlc(bar)\n\nplotcandlestick(ohlc)'
+  ],
+  marketprofile: ['plotcandlestick(avg_ohlc_with_gaps(bar))']
+}
+
+export function upgradeDefaultScript(libraryId: string, indicator: any) {
+  const current = defaultIndicators[libraryId]
+
+  if (
+    current &&
+    indicator &&
+    typeof indicator.script === 'string' &&
+    PREVIOUS_DEFAULT_SCRIPTS[libraryId] &&
+    PREVIOUS_DEFAULT_SCRIPTS[libraryId].includes(indicator.script.trim())
+  ) {
+    indicator.script = current.script
+    return true
+  }
+
+  return false
 }
 
 export default new WorkspacesService()

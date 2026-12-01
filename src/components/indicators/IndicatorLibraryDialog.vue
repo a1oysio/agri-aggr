@@ -13,7 +13,7 @@
       </div>
     </template>
     <template #subheader>
-      <tabs v-model="tab">
+      <tabs v-if="communityTabEnabled" v-model="tab">
         <tab name="installed"> Installed </tab>
         <tab v-if="communityTabEnabled" name="community"> Community </tab>
       </tabs>

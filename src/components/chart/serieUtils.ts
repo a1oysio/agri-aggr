@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { joinRgba, mix, splitColorCode } from '@/utils/colors'
 import { IndicatorFunction } from './chart.d'
+import { isoWeekOf } from '@/utils/agriAnalysis'
 
 /**
  * Close ohlc bar (all props to close value for smooth transition, but also fake opens)
@@ -733,6 +734,36 @@ export default {
       }
 
       return state.output
+    }
+  },
+  /**
+   * % change of value against the same ISO week of the previous year.
+   * Null when that week was not quoted (or does not exist, e.g. week 53):
+   * never the nearest week, never an interpolation.
+   * @param value current value
+   * @param time bar time in seconds (renderer.localTimestamp)
+   */
+  yoy: {
+    args: [{}, {}],
+    state: {
+      weeks: {}
+    },
+    update(state, value, time) {
+      if (typeof value !== 'number' || isNaN(value)) {
+        return null
+      }
+
+      const iso = isoWeekOf(new Date(time * 1000).toISOString().slice(0, 10))
+
+      state.weeks[iso.year + '-' + iso.week] = value
+
+      const previous = state.weeks[iso.year - 1 + '-' + iso.week]
+
+      if (typeof previous !== 'number' || previous === 0) {
+        return null
+      }
+
+      return (value / previous - 1) * 100
     }
   },
   last: {

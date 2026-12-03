@@ -53,5 +53,79 @@
       "profileWidth": 30
     },
     "description": "Profilo di mercato (TPO) delle rilevazioni visibili sullo schermo, ancorato all'asse prezzo destro (o sinistro con useLeftAxis). Una lettera per rilevazione; tickSize 0 = passo automatico; livello con più rilevazioni sovrapposte = POC (non tempo scambiato)"
+  },
+  "movingaverages": {
+    "enabled": false,
+    "name": "Medie mobili",
+    "version": "3.8.4",
+    "script": "fastlen = option(default=4, min=2, max=104, step=1, label=\"Media veloce (rilevazioni)\")\nmidlen = option(default=13, min=2, max=104, step=1, label=\"Media intermedia (rilevazioni)\")\nslowlen = option(default=52, min=2, max=104, step=1, label=\"Media lenta (rilevazioni)\")\n\nvar ohlc = avg_ohlc_with_gaps(bar)\nvar mid = (ohlc.high + ohlc.low) / 2\n\nline((sma(mid, fastlen)), color=rgb(255,193,7))\nline((sma(mid, midlen)), color=rgb(33,150,243))\nline((sma(mid, slowlen)), color=rgb(171,71,188))",
+    "options": {
+      "priceScaleId": "right",
+      "priceFormat": {
+        "auto": true,
+        "precision": 1
+      },
+      "priceLineVisible": false,
+      "lastValueVisible": false
+    },
+    "description": "Medie mobili semplici del punto medio (min+max)/2, calcolato. La finestra conta le rilevazioni quotate, non le settimane di calendario: le settimane senza listino sono saltate. Compare dopo il doppio della finestra più lunga."
+  },
+  "bollinger": {
+    "enabled": false,
+    "name": "Bande di Bollinger",
+    "version": "3.8.4",
+    "script": "blen = option(default=13, min=2, max=104, step=1, label=\"Finestra (rilevazioni)\")\nbmult = option(default=2, min=0.5, max=4, step=0.1, label=\"Deviazioni standard\")\n\nvar ohlc = avg_ohlc_with_gaps(bar)\nvar mid = (ohlc.high + ohlc.low) / 2\nvar basis = sma(mid, blen)\nvar spread = Math.sqrt(Math.max(0, sma(mid * mid, blen) - basis * basis))\n\ncloudarea((basis - bmult * spread), (basis + bmult * spread))\nline((basis), color=rgb(33,150,243))",
+    "options": {
+      "priceScaleId": "right",
+      "priceFormat": {
+        "auto": true,
+        "precision": 1
+      },
+      "priceLineVisible": false,
+      "lastValueVisible": false
+    },
+    "description": "Media mobile del punto medio (min+max)/2, calcolato, ± k deviazioni standard (popolazione) sulle ultime N rilevazioni quotate; le settimane senza listino sono saltate."
+  },
+  "donchian": {
+    "enabled": false,
+    "name": "Canale di Donchian",
+    "version": "3.8.4",
+    "script": "dlen = option(default=13, min=2, max=104, step=1, label=\"Finestra (rilevazioni)\")\n\nvar ohlc = avg_ohlc_with_gaps(bar)\n\ncloudarea((Math.min(ohlc.low, lowest(ohlc.low, dlen))), (Math.max(ohlc.high, highest(ohlc.high, dlen))))",
+    "options": {
+      "priceScaleId": "right",
+      "priceFormat": {
+        "auto": true,
+        "precision": 1
+      },
+      "priceLineVisible": false,
+      "lastValueVisible": false
+    },
+    "description": "Massimo dei max e minimo dei min pubblicati nelle ultime N rilevazioni quotate (compresa l'ultima); le settimane senza listino sono saltate."
+  },
+  "yoy": {
+    "enabled": false,
+    "name": "Anno su anno",
+    "version": "3.8.4",
+    "script": "var ohlc = avg_ohlc_with_gaps(bar)\nvar mid = (ohlc.high + ohlc.low) / 2\n\nline((yoy(mid, time)), color=rgb(255,152,0))",
+    "options": {
+      "priceFormat": {
+        "auto": true,
+        "precision": 1
+      }
+    },
+    "description": "Variazione % del punto medio (min+max)/2, calcolato, rispetto alla stessa settimana ISO dell'anno precedente; vuoto se quella settimana non è quotata (mai la più vicina). Pensato per il timeframe 7G."
+  },
+  "unchanged": {
+    "enabled": false,
+    "name": "Listino invariato",
+    "version": "3.8.4",
+    "script": "var ohlc = avg_ohlc_with_gaps(bar)\n\nhi(2) = ohlc.high\nlo(2) = ohlc.low\nsame(2) = (bar.length > 1 && ohlc.high === hi[1] && ohlc.low === lo[1]) ? same[1] + 1 : 0\n\nhistogram((same), color=rgb(239,83,80))",
+    "options": {
+      "priceFormat": {
+        "auto": true,
+        "precision": 0
+      }
+    },
+    "description": "Rilevazioni consecutive con min e max identici alla rilevazione precedente (1 = uguale all'ultima, 2 = uguale alle ultime due...). Le settimane senza listino sono saltate: non contano come invariate."
   }
 }

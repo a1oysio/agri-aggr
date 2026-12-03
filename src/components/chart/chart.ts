@@ -56,6 +56,7 @@ import historicalService, {
 } from '@/services/historicalService'
 
 import seriesUtils from '@/components/chart/serieUtils'
+import { advanceIndicatorState } from '@/components/chart/indicatorState'
 
 import ChartCache, { Chunk } from '@/components/chart/cache'
 
@@ -1403,8 +1404,10 @@ export default class Chart {
         barCount++
 
         if (temporaryRenderer) {
+          let missingBars = 0
+
           if (this.fillGapsWithEmpty && temporaryRenderer.type === 'time') {
-            const missingBars = countMissingBars(
+            missingBars = countMissingBars(
               temporaryRenderer.timestamp,
               bar.time,
               temporaryRenderer.timeframe
@@ -1412,7 +1415,7 @@ export default class Chart {
 
             if (missingBars > 0) {
               for (let j = 0; j < missingBars; j++) {
-                this.incrementRendererBar(temporaryRenderer)
+                this.incrementRendererBar(temporaryRenderer, j > 0)
 
                 for (const id in computedSeries) {
                   if (this.seriesIndicatorsMap[id].plotType !== 'broken-area') {
@@ -1426,7 +1429,7 @@ export default class Chart {
               }
             }
           }
-          this.nextBar(bar.time, temporaryRenderer)
+          this.nextBar(bar.time, temporaryRenderer, missingBars > 0)
         } else {
           temporaryRenderer = this.createRenderer(
             bar.time || this.activeRenderer.timestamp,
@@ -2038,7 +2041,9 @@ export default class Chart {
    * @param {number} timestamp timestamp of the next bar
    * @param {Renderer?} renderer bar to use as reference
    */
-  nextBar(timestamp, renderer?: Renderer) {
+  nextBar(timestamp, renderer?: Renderer, afterGap = false) {
+    let missingBars = 0
+
     if (
       this.fillGapsWithEmpty &&
       renderer === this.activeRenderer &&
@@ -2049,14 +2054,15 @@ export default class Chart {
         this.activeRenderer.timeframe
       ) > 0
     ) {
-      const missingBars = countMissingBars(
+      missingBars = countMissingBars(
         this.activeRenderer.timestamp,
         timestamp,
         this.activeRenderer.timeframe
       )
 
+      // the first increment closes the last quoted bar, the others are gaps
       for (let k = 0; k < missingBars; k++) {
-        this.incrementRendererBar(renderer)
+        this.incrementRendererBar(renderer, k > 0)
 
         for (let i = 0; i < this.loadedIndicators.length; i++) {
           for (let j = 0; j < this.loadedIndicators[i].apis.length; j++) {
@@ -2068,7 +2074,7 @@ export default class Chart {
       }
     }
 
-    this.incrementRendererBar(renderer)
+    this.incrementRendererBar(renderer, afterGap || missingBars > 0)
     resetRendererBar(renderer)
 
     renderer.timestamp = timestamp
@@ -2078,8 +2084,9 @@ export default class Chart {
   /**
    * increment bar (1 timeframe forward)
    * @param {Renderer} bar bar to clear for next timestamp
+   * @param isGap the bar closed is a week without quotation (indicators skip it)
    */
-  incrementRendererBar(renderer: Renderer) {
+  incrementRendererBar(renderer: Renderer, isGap = false) {
     renderer.length++
     // calendar timeframes (1M, 3M, 6M, 1A) have no fixed length
     const nextTimestamp = nextTimeframeTimestamp(
@@ -2100,25 +2107,7 @@ export default class Chart {
       rendererSerieData.canRender =
         renderer.length >= rendererSerieData.minLength
 
-      for (let f = 0; f < rendererSerieData.functions.length; f++) {
-        const instruction = rendererSerieData.functions[f]
-
-        if (typeof seriesUtils[instruction.name].next === 'function') {
-          seriesUtils[instruction.name].next(instruction)
-        }
-      }
-
-      for (let v = 0; v < rendererSerieData.variables.length; v++) {
-        const instruction = rendererSerieData.variables[v]
-
-        if (instruction.length > 1) {
-          instruction.state.unshift(instruction.state[0])
-
-          if (instruction.state.length > instruction.length) {
-            instruction.state.pop()
-          }
-        }
-      }
+      advanceIndicatorState(rendererSerieData, isGap)
     }
   }
 

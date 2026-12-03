@@ -74,6 +74,7 @@ import {
 import { Trade } from '@/types/types'
 import ChartControl from './controls'
 import TpoOverlay from './tpoOverlay'
+import DrawingsOverlay from './drawingsOverlay'
 import grouping from './grouping'
 import {
   build,
@@ -109,6 +110,7 @@ export default class Chart {
   chartInstance: IChartApi
   chartElement: HTMLElement
   tpoOverlay: TpoOverlay
+  drawingsOverlay: DrawingsOverlay
   loadedIndicators: LoadedIndicator[] = []
   panPrevented: boolean
   activeRenderer: Renderer
@@ -321,6 +323,7 @@ export default class Chart {
     ) as IChartApi
 
     this.tpoOverlay = new TpoOverlay(this)
+    this.drawingsOverlay = new DrawingsOverlay(this)
 
     this.addPaneIndicators()
     this.updateWatermark()
@@ -352,6 +355,8 @@ export default class Chart {
 
     this.tpoOverlay.destroy()
     this.tpoOverlay = null
+    this.drawingsOverlay.destroy()
+    this.drawingsOverlay = null
     this.chartInstance = null
     this.chartElement.innerHTML = ''
   }
@@ -1815,6 +1820,10 @@ export default class Chart {
 
     if (this.tpoOverlay) {
       this.tpoOverlay.setData(seriesData)
+    }
+
+    if (this.drawingsOverlay) {
+      this.drawingsOverlay.setData(seriesData)
     }
   }
 

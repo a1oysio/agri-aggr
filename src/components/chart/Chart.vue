@@ -37,6 +37,7 @@
       :style="{ left: overlayLeft + 'px' }"
     >
       <indicators-overlay v-model="showIndicators" :pane-id="paneId" />
+      <drawings-overlay :pane-id="paneId" />
       <markets-overlay :pane-id="paneId" />
     </div>
 
@@ -67,6 +68,7 @@ import PaneHeader from '@/components/panes/PaneHeader.vue'
 import ChartLayout from '@/components/chart/Layout.vue'
 import IndicatorsOverlay from '@/components/chart/IndicatorsOverlay.vue'
 import MarketsOverlay from '@/components/chart/MarketsOverlay.vue'
+import DrawingsOverlay from '@/components/chart/DrawingsOverlay.vue'
 import AlertsList from '@/components/alerts/AlertsList.vue'
 import Btn from '@/components/framework/Btn.vue'
 
@@ -79,6 +81,7 @@ import { Trade } from '@/types/types'
     PaneHeader,
     IndicatorsOverlay,
     MarketsOverlay,
+    DrawingsOverlay,
     AlertsList,
     Btn
   }

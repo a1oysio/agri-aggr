@@ -7,6 +7,7 @@ import settings, { SettingsState } from './settings'
 import exchanges, { ExchangesState } from './exchanges'
 import panes, { PanesState } from './panes'
 import agri, { AgriState } from './agri'
+import drawings, { DrawingsState, DRAWINGS_STORAGE_KEY } from './drawings'
 import { Workspace } from '@/types/types'
 import { resolvePairs } from '../services/productsService'
 import panesSettings from './panesSettings'
@@ -23,6 +24,7 @@ export interface ModulesState {
   panes: PanesState
   exchanges: ExchangesState
   agri: AgriState
+  drawings: DrawingsState
 }
 
 const store = new Vuex.Store({} as StoreOptions<ModulesState>)
@@ -31,11 +33,16 @@ const modules = {
   settings,
   exchanges,
   panes,
-  agri
+  agri,
+  drawings
 } as AppModuleTree<ModulesState>
 
 store.subscribe((mutation, state: any) => {
   const moduleId = mutation.type.split('/')[0]
+
+  if (moduleId === 'drawings' && mutation.type !== 'drawings/LOAD') {
+    localStorage.setItem(DRAWINGS_STORAGE_KEY, JSON.stringify(state.drawings))
+  }
 
   if (state[moduleId] && typeof state[moduleId]._id !== 'undefined') {
     scheduleSync(state[moduleId])
@@ -58,6 +65,10 @@ export async function boot(workspace?: Workspace, pairsFromURL?: string[]) {
   console.info(`setting up workspace`)
   await registerModule('settings', modules['settings'])
   await store.dispatch('settings/boot')
+
+  console.info(`loading drawings`)
+  await registerModule('drawings', modules['drawings'])
+  await store.dispatch('drawings/boot')
 
   console.info(`loading panes`)
   await registerModule('panes', modules['panes'])

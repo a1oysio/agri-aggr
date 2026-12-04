@@ -24,6 +24,7 @@ import alertService, { MarketAlerts } from './alertService'
 import dialogService from './dialogService'
 import { stripStablePair } from './productsService'
 import notificationService from './notificationService'
+import { copyLegacyDatabase, DB_NAME, STORAGE_KEYS } from './storage'
 
 export interface AggrDB extends DBSchema {
   products: {
@@ -87,7 +88,7 @@ class WorkspacesService {
       Object.keys(workspaceUpgrades)
     )
     this.previousAppVersion = parseVersion(
-      localStorage.getItem('version') || '-1'
+      localStorage.getItem(STORAGE_KEYS.version) || '-1'
     )
     this.latestAppVersion = parseVersion(import.meta.env.VITE_APP_VERSION)
   }
@@ -111,13 +112,15 @@ class WorkspacesService {
 
   async createDatabase() {
     console.info(
-      `openDB 'aggr' (latest database v${this.latestDatabaseVersion} workspace v${this.latestWorkspaceVersion})`
+      `openDB '${DB_NAME}' (latest database v${this.latestDatabaseVersion} workspace v${this.latestWorkspaceVersion})`
     )
+
+    await copyLegacyDatabase()
 
     let promiseOfUpgrade: Promise<void>
 
     return new Promise<IDBPDatabase<AggrDB>>(resolve => {
-      openDB<AggrDB>('aggr', this.latestDatabaseVersion, {
+      openDB<AggrDB>(DB_NAME, this.latestDatabaseVersion, {
         upgrade: (db, oldVersion, newVersion, tx) => {
           console.debug(`[idb] upgrade received`, oldVersion, '->', newVersion)
 
@@ -206,7 +209,7 @@ class WorkspacesService {
     await this.insertDefaultIndicators(db)
     await this.insertDefaultPresets(db)
 
-    localStorage.setItem('version', import.meta.env.VITE_APP_VERSION)
+    localStorage.setItem(STORAGE_KEYS.version, import.meta.env.VITE_APP_VERSION)
   }
 
   async insertDefaultIndicators(db: IDBPDatabase<AggrDB>) {
@@ -306,7 +309,7 @@ class WorkspacesService {
    * @returns {Workspace} workspace ready to be set on
    */
   async getCurrentWorkspace() {
-    const lastWorkspaceId = localStorage.getItem('workspace')
+    const lastWorkspaceId = localStorage.getItem(STORAGE_KEYS.workspace)
     let urlWorkspaceId: string
     let urlPairs: string
     let workspace: Workspace
@@ -388,7 +391,7 @@ class WorkspacesService {
       window.history.replaceState('Object', 'Title', '/' + this.workspace.id)
     }
 
-    localStorage.setItem('workspace', this.workspace.id)
+    localStorage.setItem(STORAGE_KEYS.workspace, this.workspace.id)
 
     await boot(workspace, this.pairsFromURL)
 
@@ -847,17 +850,17 @@ class WorkspacesService {
       this.workspace = null
     }
 
-    await deleteDB('aggr')
+    await deleteDB(DB_NAME)
 
-    localStorage.removeItem('workspace')
-    localStorage.removeItem('version')
+    localStorage.removeItem(STORAGE_KEYS.workspace)
+    localStorage.removeItem(STORAGE_KEYS.version)
   }
 
   async exportDatabase() {
     const { Dexie } = (await import('dexie')) as any
     const { exportDB } = await import('dexie-export-import')
 
-    const db = await new Dexie('aggr').open()
+    const db = await new Dexie(DB_NAME).open()
     const blob = await exportDB(db, {
       filter: tableName => {
         if (
@@ -876,7 +879,7 @@ class WorkspacesService {
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map(a => a.id)
 
-    downloadAnything(blob, 'aggr-' + workspaces.join('-'))
+    downloadAnything(blob, DB_NAME + '-' + workspaces.join('-'))
   }
 
   async showLegacyNotice() {

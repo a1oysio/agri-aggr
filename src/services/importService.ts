@@ -7,6 +7,7 @@ import notificationService from './notificationService'
 import { PaneType } from '../store/panes'
 import { IndicatorSettings } from '@/store/panesSettings/chart'
 import { SeriesOptions, SeriesOptionsMap } from 'lightweight-charts'
+import { DB_NAME, renameDbExport, STORAGE_KEYS } from './storage'
 
 export interface ExportedIndicator {
   name: string
@@ -237,6 +238,8 @@ class ImportService {
     const { importDB } = await import('dexie-export-import')
 
     const currentWorkspaceId = workspacesService.workspace.id
+    // before reset: a bad file must not wipe the current data
+    const data = await renameDbExport(file, DB_NAME)
 
     await workspacesService.reset()
 
@@ -248,11 +251,11 @@ class ImportService {
       id = match[1]
     }
 
-    await importDB(file)
+    await importDB(data)
 
     setTimeout(() => {
       if (id) {
-        localStorage.setItem('workspace', id)
+        localStorage.setItem(STORAGE_KEYS.workspace, id)
         window.location.href = window.location.href.replace(
           currentWorkspaceId,
           ''

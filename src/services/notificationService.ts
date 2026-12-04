@@ -1,9 +1,10 @@
+import { STORAGE_KEYS } from './storage'
 class NotificationService {
   private dismissedContext: { [contextId: string]: number } = {}
 
   constructor() {
     this.dismissedContext = JSON.parse(
-      localStorage.getItem('dismissedContext') || '{}'
+      localStorage.getItem(STORAGE_KEYS.dismissedContext) || '{}'
     )
   }
 
@@ -21,7 +22,7 @@ class NotificationService {
 
   save() {
     localStorage.setItem(
-      'dismissedContext',
+      STORAGE_KEYS.dismissedContext,
       JSON.stringify(this.dismissedContext)
     )
   }

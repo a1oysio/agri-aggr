@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from '@/services/storage'
 import dialogService from '@/services/dialogService'
 import { ExportedIndicator } from '@/services/importService'
 import notificationService from '@/services/notificationService'
@@ -92,7 +93,7 @@ export async function uploadResource(item) {
     return
   }
 
-  let author = localStorage.getItem('author')
+  let author = localStorage.getItem(STORAGE_KEYS.author)
 
   if (!author) {
     author = await dialogService.prompt({
@@ -104,7 +105,7 @@ export async function uploadResource(item) {
       return
     }
 
-    localStorage.setItem('author', author)
+    localStorage.setItem(STORAGE_KEYS.author, author)
   }
 
   const jsonData = {

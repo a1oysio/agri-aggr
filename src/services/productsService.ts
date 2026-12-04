@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from './storage'
 import store from '@/store'
 import { ProductsData, ProductsStorage } from '@/types/types'
 import { PRODUCTS_EXPIRES_AFTER } from '@/utils/constants'
@@ -520,7 +521,9 @@ export async function getApiSupportedMarkets() {
   const now = Date.now()
 
   try {
-    const cache = JSON.parse(localStorage.getItem('API_SUPPORTED_PAIRS'))
+    const cache = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.API_SUPPORTED_PAIRS)
+    )
 
     if (!cache || !cache.products) {
       throw new Error('api supported pairs products cache is invalid')
@@ -549,7 +552,7 @@ export async function getApiSupportedMarkets() {
     }
 
     localStorage.setItem(
-      'API_SUPPORTED_PAIRS',
+      STORAGE_KEYS.API_SUPPORTED_PAIRS,
       JSON.stringify({
         products,
         timestamp: now

@@ -43,9 +43,10 @@
     </div>
 
     <p v-if="status === 'error'" class="search-dialog__error">
-      Catalogo non disponibile ({{ error }}). Controlla che aggr-server sia
-      avviato.
-      <button class="btn -text -small" @click="reload">Riprova</button>
+      Catalogo non disponibile ({{ error }}). Controlla la connessione e
+      ricarica la pagina.<button class="btn -text -small" @click="reload">
+        Riprova
+      </button>
     </p>
     <p v-else-if="status === 'loading'" class="text-muted">
       Caricamento catalogo…

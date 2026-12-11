@@ -177,7 +177,7 @@ class WorkspacesService {
           console.log(err)
           alert(
             err.message +
-              '\n\nEither reset the browser data on this site or contact the devs on the github :\nhttps://github.com/Tucsky/aggr/issues/new'
+              '\n\nEither reset the browser data on this site or contact the devs on the github :\nhttps://github.com/a1oysio/agri-aggr/issues/new'
           )
         })
     })
@@ -334,14 +334,6 @@ class WorkspacesService {
     }
 
     if (!workspace) {
-      if (
-        localStorage.getItem('settings') &&
-        /aggr.trade$/.test(window.location.hostname) &&
-        !notificationService.hasDismissed('legacy-redirection-notice')
-      ) {
-        this.showLegacyNotice()
-      }
-
       // create workspace, name it from url (or generate one)
       workspace = await this.createWorkspace(urlWorkspaceId)
 
@@ -880,24 +872,6 @@ class WorkspacesService {
       .map(a => a.id)
 
     downloadAnything(blob, DB_NAME + '-' + workspaces.join('-'))
-  }
-
-  async showLegacyNotice() {
-    const stay = await dialogService.confirm({
-      title: 'Update notice',
-      message: `Welcome to aggr.trade ${
-        import.meta.env.VITE_APP_VERSION
-      }.<br>We are replacing the old version with the new on the main app.<br><br>If for some reasons you don't like it,<br>legacy app can still be found on <a href="https://legacy.aggr.trade">legacy.aggr.trade</a> ☺️`,
-      ok: 'Stay ',
-      cancel: 'Go back',
-      html: true
-    })
-
-    if (stay === false) {
-      window.location.href = 'https://legacy.aggr.trade/'
-    } else if (stay === true) {
-      notificationService.dismiss('legacy-redirection-notice')
-    }
   }
 }
 

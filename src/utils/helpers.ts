@@ -577,21 +577,12 @@ export function handleFetchError(err): void {
         timeout: 10000
       })
     } else {
-      if (/aggr\.trade$/.test(location.hostname)) {
-        store.dispatch('app/showNotice', {
-          title: `Aggr server seems down 💀`,
-          type: 'error',
-          timeout: 10000
-        })
-      } else {
-        store.dispatch('app/showNotice', {
-          id: 'fetch-error',
-          html: true,
-          title: `Failed to reach api<br><a href="https://github.com/Tucsky/aggr-server">Configure aggr-server</a> <strong>to use your own data</strong>`,
-          type: 'error',
-          timeout: 10000
-        })
-      }
+      store.dispatch('app/showNotice', {
+        id: 'fetch-error',
+        title: 'Dati non raggiungibili',
+        type: 'error',
+        timeout: 10000
+      })
     }
   }
 }

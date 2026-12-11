@@ -247,7 +247,7 @@
     <template v-slot:footer>
       <a
         class="btn -text mrauto"
-        href="https://github.com/Tucsky/aggr"
+        href="https://github.com/a1oysio/agri-aggr"
         target="_blank"
         v-tippy
         title="Github"
@@ -256,9 +256,6 @@
           buildDate
         }}</sup>
       </a>
-      <span>
-        <dono-dropdown class="-top -text-left" />
-      </span>
       <i class="settings-footer__divider -center mr4">|</i>
       <span>
         <button
@@ -288,7 +285,6 @@ import { ago, browseFile } from '../../utils/helpers'
 
 import Dialog from '@/components/framework/Dialog.vue'
 import Exchange from './Exchange.vue'
-import DonoDropdown from './DonoDropdown.vue'
 import dialogService from '../../services/dialogService'
 import OtherSettings from './OtherSettings.vue'
 import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
@@ -307,7 +303,6 @@ export default {
     Dialog,
     Exchange,
     OtherSettings,
-    DonoDropdown,
     ColorPickerControl,
     ToggableSection
   },

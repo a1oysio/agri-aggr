@@ -35,6 +35,7 @@ process.env.VITE_APP_EXCHANGES = [
   'BOLOGNA',
   'FOGGIA',
   'FOGGIA_OLIVICOLI',
+  'TORINO',
   'VERONA_ENERGIA'
 ]
 

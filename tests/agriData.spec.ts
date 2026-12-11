@@ -410,6 +410,42 @@ describe.skipIf(!fs.existsSync(REAL_DATASET))('real datini dataset', () => {
 })
 
 describe.skipIf(!fs.existsSync(REAL_DATASET))(
+  'real datini dataset: torino',
+  () => {
+    test('all products and quoted rows, values as in the CSV', async () => {
+      const dataset = await load(['torino'], REAL_DATASET)
+      const csv = (file: string) =>
+        parseCsv(
+          fs.readFileSync(path.join(REAL_DATASET, 'torino', file), 'utf8')
+        )
+      const meta = JSON.parse(
+        fs.readFileSync(path.join(REAL_DATASET, 'torino/meta.json'), 'utf8')
+      )
+      const markets = dataset.markets()
+      expect(markets.length).toBe(csv('products.csv').length)
+      expect(
+        markets.reduce(
+          (sum, m) =>
+            sum +
+            dataset.series(m).points.filter(p => p[1] !== null || p[2] !== null)
+              .length,
+          0
+        )
+      ).toBe(meta.n_quoted)
+
+      // low > high is kept as published
+      const rows = csv('prices/2015.csv')
+      const inverted = rows.find(r => r.low && r.high && +r.low > +r.high)
+      expect(
+        dataset
+          .series(`TORINO:${inverted.code}`)
+          .points.find(p => p[0] === inverted.date)
+      ).toEqual([inverted.date, +inverted.low, +inverted.high])
+    })
+  }
+)
+
+describe.skipIf(!fs.existsSync(REAL_DATASET))(
   'real datini dataset: foggia and verona-energia',
   () => {
     let dataset: AgriDataset

@@ -40,6 +40,7 @@ export const AGRI_EXCHANGES = [
   'BOLOGNA',
   'FOGGIA',
   'FOGGIA_OLIVICOLI',
+  'TORINO',
   'VERONA_ENERGIA'
 ]
 

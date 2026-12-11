@@ -809,6 +809,7 @@ export const AGRI_BORSE = [
   'bologna',
   'foggia',
   'foggia_olivicoli',
+  'torino',
   'verona_energia'
 ]
 

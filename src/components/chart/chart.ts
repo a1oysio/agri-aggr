@@ -14,7 +14,6 @@ import {
 import { MAX_BARS_PER_CHUNKS } from '@/utils/constants'
 import {
   getHms,
-  camelize,
   getTimeframeForHuman,
   countMissingBars,
   nextTimeframeTimestamp,
@@ -69,8 +68,11 @@ import {
   PriceScaleOptions,
   UTCTimestamp,
   IChartApi,
-  Time
+  Time,
+  ITextWatermarkPluginApi,
+  createTextWatermark
 } from 'lightweight-charts'
+import { createPlotSeries, findPriceLine, removeAllPriceLines } from './series'
 import { Trade } from '@/types/types'
 import ChartControl from './controls'
 import TpoOverlay from './tpoOverlay'
@@ -104,6 +106,8 @@ import {
 export default class Chart {
   paneId: string
   watermark: string
+  private watermarkPlugin: ITextWatermarkPluginApi<Time>
+  private watermarkFontSize: number
 
   chartCache: ChartCache
   chartControl: ChartControl
@@ -312,7 +316,6 @@ export default class Chart {
 
     const chartOptions = merge(
       getChartOptions(defaultChartOptions, this.paneId),
-      getChartWatermarkOptions(this.paneId),
       getChartGridlinesOptions(this.paneId),
       getChartBarSpacingOptions(this.paneId, this.chartElement.clientWidth)
     )
@@ -357,6 +360,8 @@ export default class Chart {
     this.tpoOverlay = null
     this.drawingsOverlay.destroy()
     this.drawingsOverlay = null
+    this.watermarkPlugin = null
+    this.chartInstance.remove()
     this.chartInstance = null
     this.chartElement.innerHTML = ''
   }
@@ -569,16 +574,34 @@ export default class Chart {
     /**
      * weird spaces (\u00A0) are for left / right margins
      */
-    this.chartInstance.applyOptions({
-      watermark: {
-        text: `\u00A0\u00A0\u00A0\u00A0${
-          this.watermark +
-          '\u2009|\u2009' +
-          getTimeframeForHuman(store.state[this.paneId].timeframe)
-        }\u00A0\u00A0\u00A0\u00A0`,
-        ...getChartWatermarkOptions(this.paneId).watermark
-      }
-    })
+    const { color, visible } = getChartWatermarkOptions(this.paneId)
+    const options = {
+      visible,
+      horzAlign: 'center' as const,
+      vertAlign: 'center' as const,
+      lines: [
+        {
+          text: `\u00A0\u00A0\u00A0\u00A0${
+            this.watermark +
+            '\u2009|\u2009' +
+            getTimeframeForHuman(store.state[this.paneId].timeframe)
+          }\u00A0\u00A0\u00A0\u00A0`,
+          color,
+          fontSize: this.watermarkFontSize || 48,
+          fontFamily: 'Spline Sans Mono',
+          fontStyle: '600'
+        }
+      ]
+    }
+
+    if (this.watermarkPlugin) {
+      this.watermarkPlugin.applyOptions(options)
+    } else {
+      this.watermarkPlugin = createTextWatermark(
+        this.chartInstance.panes()[0],
+        options
+      )
+    }
   }
 
   /**
@@ -594,11 +617,11 @@ export default class Chart {
     this.chartInstance.applyOptions({
       layout: {
         fontSize: baseFontSize
-      },
-      watermark: {
-        fontSize: Math.max(16, Math.min(144, baseFontSize * 10))
       }
     })
+
+    this.watermarkFontSize = Math.max(16, Math.min(144, baseFontSize * 10))
+    this.updateWatermark()
   }
 
   /**
@@ -987,7 +1010,7 @@ export default class Chart {
       }
 
       for (let j = 0; j < this.loadedIndicators[i].apis.length; j++) {
-        this.loadedIndicators[i].apis[j].removeAllPriceLines()
+        removeAllPriceLines(this.loadedIndicators[i].apis[j])
       }
     }
   }
@@ -1055,7 +1078,7 @@ export default class Chart {
     }
 
     for (let i = 0; i < indicator.apis.length; i++) {
-      indicator.apis[i].removeAllPriceLines()
+      removeAllPriceLines(indicator.apis[i])
       indicator.apis[i].setData([])
     }
   }
@@ -1512,14 +1535,15 @@ export default class Chart {
 
     for (let i = 0; i < indicator.model.plots.length; i++) {
       const plot = indicator.model.plots[i]
-      const apiMethodName = camelize('add-' + plot.type + '-series')
       const serieOptions = getSerieOptions(
         indicator,
         indicator.model.plots[i],
         priceScale
       )
-      const api = this.chartInstance[apiMethodName](
-        getSerieOptions(indicator, indicator.model.plots[i])
+      const api = createPlotSeries(
+        this.chartInstance,
+        plot.type,
+        getSerieOptions(indicator, plot)
       ) as IndicatorApi
 
       api.id = plot.id
@@ -1652,15 +1676,7 @@ export default class Chart {
       return
     }
 
-    const timeScale = this.chartInstance.timeScale()
-    let index
-    if (timeScale && timestamp) {
-      index = timeScale.coordinateToLogical(
-        timeScale.timeToCoordinate(timestamp as Time)
-      )
-    }
-
-    const priceline = api.getPriceLine(newPrice || price, index)
+    const priceline = findPriceLine(api, newPrice || price)
 
     switch (type) {
       case AlertEventType.DELETED:
@@ -1730,22 +1746,6 @@ export default class Chart {
       return
     }
 
-    let index
-
-    if (alert.timestamp) {
-      const timestamp = floorTimestampToTimeframe(
-        alert.timestamp,
-        this.timeframe
-      )
-      index = this.chartInstance
-        .timeScale()
-        .coordinateToLogical(
-          this.chartInstance
-            .timeScale()
-            .timeToCoordinate(timestamp as UTCTimestamp)
-        )
-    }
-
     const showLabel = store.state[this.paneId].showAlertsLabel
     let title = ''
 
@@ -1768,7 +1768,6 @@ export default class Chart {
     return api.createPriceLine({
       market: alert.market,
       message: alert.message,
-      index,
       price: alert.price,
       lineWidth: store.state.settings.alertsLineWidth,
       lineStyle: store.state.settings.alertsLineStyle,
@@ -2863,13 +2862,16 @@ export default class Chart {
           original: api
         }
 
-        const serieType = api.seriesType()
         const options = getSerieOptions(
           loadedIndicator,
           loadedIndicator.model.plots[i]
         )
 
-        apis[id].copy = chartInstance[`add${serieType}Series`](options)
+        apis[id].copy = createPlotSeries(
+          chartInstance,
+          loadedIndicator.model.plots[i].type,
+          options
+        )
         apis[id].copy.id = id
         apis[id].visible = loadedIndicator.id === indicatorId
         loadedIndicator.apis[i] = apis[id].copy

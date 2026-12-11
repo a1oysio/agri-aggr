@@ -11,12 +11,9 @@ import {
   sleep
 } from '@/utils/helpers'
 import { isTouchSupported } from '@/utils/touchevent'
-import {
-  IPriceLine,
-  MouseEventParams,
-  PriceLineOptions
-} from 'lightweight-charts'
+import { MouseEventParams, PriceLineOptions } from 'lightweight-charts'
 import Chart from './chart'
+import { findPriceLine } from './series'
 import AlertEventHandler from './controls/alertEventHandler'
 import MeasurementEventHandler from './controls/measurementEventHandler'
 import {
@@ -129,6 +126,7 @@ export default class ChartControl {
           this.chart.chartInstance.applyOptions(
             getChartCustomColorsOptions(this.chart.paneId)
           )
+          this.chart.updateWatermark()
           break
         case 'settings/TOGGLE_NORMAMIZE_WATERMARKS':
           this.chart.refreshMarkets()
@@ -276,12 +274,7 @@ export default class ChartControl {
         price = alertService.formatPrice(pricedCoordinate)
       }
 
-      const timeScale = this.chart.chartInstance.timeScale()
-
-      const priceline = api.getPriceLine(
-        price,
-        timeScale ? timeScale.coordinateToLogical(x - left) : null
-      ) as IPriceLine
+      const priceline = findPriceLine(api, price)
 
       if (priceline) {
         const pricelineOptions = priceline.options() as PriceLineOptions &
@@ -508,7 +501,7 @@ export default class ChartControl {
     }
 
     for (let i = 0; i < controlledCharts.length; i++) {
-      controlledCharts[i].chartInstance.setCrosshair(null, null, null)
+      controlledCharts[i].chartInstance.clearCrosshairPosition()
     }
 
     this.isSyncingCrosshairs = false
@@ -568,6 +561,12 @@ export default class ChartControl {
 
         if (data.value) {
           text += formatFunction(data.value, precision)
+        } else if (data.higherValue !== undefined) {
+          // cloudarea / brokenarea
+          text += `${formatFunction(
+            data.lowerValue,
+            precision
+          )} – ${formatFunction(data.higherValue, precision)}`
         } else if (data.close) {
           text += `O: ${formatFunction(
             data.open,

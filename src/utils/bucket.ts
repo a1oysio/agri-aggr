@@ -1,6 +1,7 @@
 import { defaultPlotsOptions } from '@/components/chart/options'
 import { Volumes } from '@/types/types'
 import { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts'
+import { createPlotSeries } from '@/components/chart/series'
 import store from '../store'
 import { hexToRgb, splitColorCode } from './colors'
 import { getHms } from './helpers'
@@ -164,10 +165,6 @@ export default class Bucket {
       return
     }
 
-    const apiMethodName =
-      'add' +
-      (this.type.charAt(0).toUpperCase() + this.type.slice(1)) +
-      'Series'
     const options = Object.assign({}, defaultPlotsOptions[this.type], {
       priceScaleId: this.name,
       title: this.name,
@@ -180,7 +177,7 @@ export default class Bucket {
       ...this.getColorOptions()
     })
 
-    this.serie = chart[apiMethodName](options)
+    this.serie = createPlotSeries(chart, this.type, options)
   }
 
   updateSerie() {

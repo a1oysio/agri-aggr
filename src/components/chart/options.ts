@@ -32,16 +32,9 @@ export const defaultChartOptions: DeepPartial<ChartOptions> = {
     },
     mode: 0
   },
-  watermark: {
-    color: 'rgba(255,255,255, 0.1)',
-    visible: false,
-    text: '',
-    horzAlign: 'center',
-    vertAlign: 'center',
-    fontFamily: 'Spline Sans Mono',
-    fontStyle: '600'
-  },
   layout: {
+    // TradingView is credited in the settings dialog instead
+    attributionLogo: false,
     background: {
       type: ColorType.Solid,
       color: 'transparent'
@@ -247,10 +240,8 @@ export function getChartWatermarkOptions(paneId) {
   const chartOptions = store.state[paneId] as ChartPaneState
 
   return {
-    watermark: {
-      color: chartOptions.watermarkColor,
-      visible: chartOptions.showWatermark
-    }
+    color: chartOptions.watermarkColor || 'rgba(255,255,255, 0.1)',
+    visible: chartOptions.showWatermark
   }
 }
 
@@ -369,7 +360,6 @@ export function getChartCustomColorsOptions(paneId) {
   return merge(
     getChartLayoutOptions(paneId),
     getChartOptions(defaultChartOptions as any),
-    getChartWatermarkOptions(paneId),
     getChartGridlinesOptions(paneId)
   )
 }

@@ -237,6 +237,13 @@
       <other-settings />
     </ToggableSection>
 
+    <p class="text-center">
+      Grafici: TradingView Lightweight Charts™, Copyright © TradingView, Inc.
+      <a href="https://www.tradingview.com/" target="_blank" rel="noopener"
+        >tradingview.com</a
+      >
+    </p>
+
     <template v-slot:footer>
       <a
         class="btn -text mrauto"

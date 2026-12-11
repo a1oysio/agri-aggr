@@ -27,9 +27,6 @@ jobs:
           node-version: 20
           cache: npm
 
-      # package-lock.json resolves lightweight-charts (Tucsky fork) over ssh
-      - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
-
       - run: npm ci
 
       - run: npm test

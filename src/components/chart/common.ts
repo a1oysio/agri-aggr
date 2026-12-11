@@ -20,31 +20,34 @@ export function syncCrosshair(params, originalPaneId = null) {
     const priceApi = controlledCharts[i].getPriceApi()
     const timeScale = controlledCharts[i].chartInstance.timeScale()
 
-    let x
-    let y
+    let time: Time
+    let price: number
 
     if (params.timestamp && timeScale) {
-      x = timeScale.timeToCoordinate(
-        floorTimestampToTimeframe(
-          +params.timestamp,
-          controlledCharts[i].timeframe,
-          controlledCharts[i].isOddTimeframe
-        ) as Time
-      )
+      time = floorTimestampToTimeframe(
+        +params.timestamp,
+        controlledCharts[i].timeframe,
+        controlledCharts[i].isOddTimeframe
+      ) as Time
     }
 
     if (priceApi) {
       const chartPrice = controlledCharts[i].getPrice()
 
-      y = priceApi.priceToCoordinate(chartPrice + chartPrice * params.change)
+      price = chartPrice + chartPrice * params.change
     }
 
-    if (x && y) {
+    // only on a time the other chart actually has
+    if (price && time && timeScale.timeToCoordinate(time) !== null) {
       controlledCharts[i].isSyncingCrosshair = true
-      controlledCharts[i].chartInstance.setCrosshair(x, y, true)
+      controlledCharts[i].chartInstance.setCrosshairPosition(
+        price,
+        time,
+        priceApi
+      )
     } else if (controlledCharts[i].isSyncingCrosshair) {
       controlledCharts[i].isSyncingCrosshair = false
-      controlledCharts[i].chartInstance.setCrosshair(null, null, null)
+      controlledCharts[i].chartInstance.clearCrosshairPosition()
     }
   }
 }

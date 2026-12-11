@@ -4,6 +4,7 @@ import { joinRgba, splitColorCode } from '@/utils/colors'
 import { getEventOffset } from '@/utils/touchevent'
 import { IPriceLine } from 'lightweight-charts'
 import ChartController, { IndicatorApi } from '../chart'
+import { findPriceLine } from '../series'
 
 export default class AlertEventHandler {
   isBusy = false
@@ -49,10 +50,7 @@ export default class AlertEventHandler {
       return false
     }
 
-    this.priceline = this.api.getPriceLine(
-      price,
-      this.chart.chartInstance.timeScale().coordinateToLogical(this.offset.x)
-    ) as IPriceLine
+    this.priceline = findPriceLine(this.api, price)
 
     const canCreate = store.state.settings.alertsClick || event.altKey
 

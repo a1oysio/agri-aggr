@@ -332,6 +332,14 @@ export default class Chart {
     this.updateWatermark()
     this.updateFontSize()
 
+    // canvas text drawn before the webfonts arrive stays in the fallback serif
+    Promise.all(
+      [
+        '600 48px "Spline Sans Mono"',
+        'bold 14px "Barlow Semi Condensed"'
+      ].map(font => document.fonts.load(font))
+    ).then(() => this.chartInstance && this.updateFontSize())
+
     if (!this.chartControl) {
       this.chartControl = new ChartControl(this)
     }

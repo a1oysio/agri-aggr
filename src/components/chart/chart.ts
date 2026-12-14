@@ -77,6 +77,7 @@ import { Trade } from '@/types/types'
 import ChartControl from './controls'
 import TpoOverlay from './tpoOverlay'
 import DrawingsOverlay from './drawingsOverlay'
+import { ImbalancePrimitive } from './series/imbalancePrimitive'
 import grouping from './grouping'
 import {
   build,
@@ -1555,6 +1556,10 @@ export default class Chart {
       ) as IndicatorApi
 
       api.id = plot.id
+
+      if (indicator.libraryId === 'imbalance') {
+        api.attachPrimitive(new ImbalancePrimitive())
+      }
 
       this.seriesIndicatorsMap[plot.id] = {
         indicatorId: indicator.id,

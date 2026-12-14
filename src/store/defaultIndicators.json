@@ -127,5 +127,30 @@
       }
     },
     "description": "Rilevazioni consecutive con min e max identici alla rilevazione precedente (1 = uguale all'ultima, 2 = uguale alle ultime due...). Le settimane senza listino sono saltate: non contano come invariate."
+  },
+  "imbalance": {
+    "enabled": false,
+    "name": "Imbalance",
+    "version": "3.8.4",
+    "script": "minGapPct = option(default=2, min=0, max=10, step=0.1, label=\"Gap minimo (% del prezzo, 0 = tutti)\")\n\nplotcandlestick(avg_ohlc_with_gaps(bar))\n\n// gaps (series primitive, see imbalancePrimitive.ts): options.minGapPct options.gapUpColor options.gapDownColor",
+    "options": {
+      "priceScaleId": "right",
+      "priceFormat": {
+        "auto": true,
+        "precision": 1
+      },
+      "priceLineVisible": false,
+      "lastValueVisible": false,
+      "borderVisible": false,
+      "upColor": "rgba(0,0,0,0)",
+      "downColor": "rgba(0,0,0,0)",
+      "borderUpColor": "rgba(0,0,0,0)",
+      "borderDownColor": "rgba(0,0,0,0)",
+      "wickUpColor": "rgba(0,0,0,0)",
+      "wickDownColor": "rgba(0,0,0,0)",
+      "gapUpColor": "rgba(59,202,109,0.22)",
+      "gapDownColor": "rgba(214,40,40,0.22)"
+    },
+    "description": "Fasce di prezzo saltate tra il min–max di una rilevazione e quello della precedente, colorate finché le barre successive non le coprono (anche in parte). Le settimane senza listino sono saltate: l'area colorata sopra di esse non è un prezzo. Se min > max si usa l'intervallo tra i due. La soglia vale sul gap originale."
   }
 }

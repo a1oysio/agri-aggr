@@ -29,6 +29,9 @@ jobs:
 
       - run: npm ci
 
+      # tests on the real CSV are skipped without it (tests/agriData.spec.ts)
+      - run: git clone --depth 1 https://github.com/a1oysio/spai.git ../datini
+
       - run: npm test
 
       # .env.github: base path /agri-aggr/

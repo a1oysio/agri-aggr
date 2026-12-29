@@ -58,7 +58,7 @@ export default {
       return getTimeframeForHuman(this.newTimeframe)
     },
     valid() {
-      // only the timeframes aggregated by aggr-server for weekly agri data
+      // only the timeframes aggregated by agriData for weekly agri data
       return AGRI_TIMEFRAMES.some(tf => tf.value === +this.newTimeframe)
     }
   },

@@ -12,7 +12,6 @@ import {
   parseCsv
 } from '@/services/agriData'
 
-// port of aggr-server/test/agri.test.js (same fixtures, same expectations)
 const FIXTURES = path.join(__dirname, 'fixtures/dataset')
 const REAL_DATASET = path.join(__dirname, '../../datini/dataset')
 

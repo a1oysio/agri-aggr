@@ -19,7 +19,7 @@
 import { AGRI_TIMEFRAMES } from '@/utils/helpers'
 
 // agricultural prices are weekly: only the timeframes aggregated by
-// aggr-server (no custom timeframe input)
+// agriData (no custom timeframe input)
 export default {
   name: 'TimeframeDropdown',
   props: {

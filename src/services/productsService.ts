@@ -31,7 +31,7 @@ const COMMON_FUTURES_SUFFIX_REGEX = /[HUZ_-]\d{2}/
 const PARSE_MARKET_REGEX = /([^:]*):(.*)/
 
 /**
- * Agricultural commodity exchanges served by aggr-server (storage "agri").
+ * Agricultural commodity exchanges read by services/agriData.ts.
  * Their markets (ex: VERONA:4) are historical only: no realtime connection,
  * no worker exchange.
  */

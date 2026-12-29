@@ -13,7 +13,7 @@ import { ModulesState } from '.'
 
 /**
  * Shared agricultural data read in the browser from the SPAI CSV
- * (services/agriData.ts, same JSON as the old aggr-server /agri/* endpoints).
+ * (services/agriData.ts).
  * Not persisted in the workspace.
  */
 
@@ -178,7 +178,7 @@ const actions = {
       const dataset = await loadAgriDataset(fetchText, getAgriBorse())
 
       setAgriDataset(dataset)
-      // what aggr-server /products returned: markets with history
+      // markets with history
       commit('app/SET_HISTORICAL_MARKETS', dataset.markets(), { root: true })
       commit('SET_DATA', { catalog: dataset.catalog(), meta: dataset.meta() })
       commit('SET_STATUS', 'ready')

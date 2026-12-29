@@ -72,7 +72,7 @@ describe('floorTimestampToTimeframe (weekly = ISO monday)', () => {
   })
 })
 
-describe('agri timeframes (same ids and alignment as aggr-server)', () => {
+describe('agri timeframes (same ids and alignment as agriData)', () => {
   test('14 and 21 days start on a monday, anchored on 1970-01-05', () => {
     for (const tf of [WEEK2, WEEK3]) {
       for (const date of ['2025-01-02', '2025-01-13', '2026-11-09']) {

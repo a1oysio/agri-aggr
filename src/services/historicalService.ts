@@ -58,8 +58,8 @@ class HistoricalService extends EventEmitter {
       return this.promisesOfData[url]
     }
 
-    // bars built in the browser from the CSV (services/agriData.ts), same
-    // JSON as aggr-server /historical (from/to/timeframe in ms)
+    // bars built in the browser from the CSV (services/agriData.ts,
+    // from/to/timeframe in ms)
     this.promisesOfData[url] = new Promise<any>(resolve =>
       resolve(
         getAgriDataset().historical({

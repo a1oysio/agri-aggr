@@ -1,10 +1,6 @@
 /**
  * In-browser reader of the SPAI dataset
- * (https://github.com/a1oysio/spai), replacing aggr-server.
- *
- * Port of aggr-server src/agri/dataset.js, src/storage/agri.js and
- * src/agri/routes.js: every function returns the same JSON the matching
- * /agri/* endpoint returned (contract: aggr-server/docs/agri-api.md).
+ * (https://github.com/a1oysio/spai).
  *
  * Data rules (CLAUDE.md §2.2):
  * - an empty low AND high means "not quoted": it never produces a bar;
@@ -19,7 +15,7 @@ export type FetchText = (path: string) => Promise<string | null>
 
 const DAY = 86400000
 
-// timeframes in ms (same ids as aggr-server and AGRI_TIMEFRAMES)
+// timeframes in ms (same ids as AGRI_TIMEFRAMES)
 export const TIMEFRAMES = {
   // bar on the ISO week Monday 00:00 UTC of the observation
   WEEK: 7 * DAY,

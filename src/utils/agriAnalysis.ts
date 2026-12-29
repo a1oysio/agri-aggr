@@ -1,6 +1,6 @@
 /**
  * Pure computations on raw agri series ([date, low, high] from
- * aggr-server /agri/series/:market). Every number must be traceable to CSV
+ * agri/fetchSeries). Every number must be traceable to CSV
  * rows: functions return the observations they used.
  */
 

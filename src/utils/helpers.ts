@@ -430,7 +430,7 @@ export const WEEK = DAY * 7
 export const WEEK2 = DAY * 14
 export const WEEK3 = DAY * 21
 // conventional ids for calendar month / quarter / half-year / year
-// (bars aligned on the 1st of the period, UTC). Same ids as aggr-server agri.
+// (bars aligned on the 1st of the period, UTC). Same ids as agriData.
 export const MONTH = DAY * 30
 export const QUARTER = DAY * 90
 export const SEMESTER = DAY * 180

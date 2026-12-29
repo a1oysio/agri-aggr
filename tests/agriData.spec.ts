@@ -211,6 +211,37 @@ describe('bars (fixtures)', () => {
   })
 })
 
+describe('partial loading', () => {
+  const failing: FetchText = async file => {
+    throw new Error(`${file}: HTTP 500`)
+  }
+  const fixtures = fsFetchText(FIXTURES)
+
+  test('a broken exchange does not take the others down', async () => {
+    const dataset = await loadAgriDataset(
+      file => (file.startsWith('foggia/') ? failing(file) : fixtures(file)),
+      ['verona', 'foggia']
+    )
+
+    expect(Object.keys(dataset.exchanges)).toEqual(['verona'])
+    expect(dataset.errors.foggia).toMatch('HTTP 500')
+  })
+
+  test('a failed reload keeps the previous data', async () => {
+    const previous = await load()
+    const dataset = await loadAgriDataset(failing, ['verona'], previous)
+
+    expect(dataset.exchanges.verona).toBe(previous.exchanges.verona)
+    expect(dataset.errors.verona).toMatch('HTTP 500')
+  })
+
+  test('nothing loaded at all is an error', async () => {
+    await expect(loadAgriDataset(failing, ['verona'])).rejects.toThrow(
+      'HTTP 500'
+    )
+  })
+})
+
 describe('/agri/* equivalents (fixtures)', () => {
   let dataset: AgriDataset
 

@@ -2437,6 +2437,19 @@ export default class Chart {
     })
   }
 
+  /** read the data again (new bulletin), without moving the view */
+  async reload() {
+    const range = this.chartInstance.timeScale().getVisibleLogicalRange()
+
+    this.refreshMarkets()
+    this.clear()
+    await this.fetch()
+
+    if (range && this.chartInstance) {
+      this.chartInstance.timeScale().setVisibleLogicalRange(range)
+    }
+  }
+
   restart() {
     this.destroy()
     this.initialize()

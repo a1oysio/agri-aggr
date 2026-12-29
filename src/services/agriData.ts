@@ -448,7 +448,10 @@ export class AgriDataset {
   exchanges: { [borsa: string]: AgriExchangeData }
   private barsCache: { [market: string]: { [timeframe: number]: any[][] } } = {}
 
-  constructor(exchanges: { [borsa: string]: AgriExchangeData }) {
+  constructor(
+    exchanges: { [borsa: string]: AgriExchangeData },
+    readonly errors: { [borsa: string]: string } = {}
+  ) {
     this.exchanges = exchanges
   }
 
@@ -750,19 +753,36 @@ export class AgriDataset {
   }
 }
 
-// shortcut: every year of every exchange is downloaded at boot (~3 MB for
-// Verona), load years on demand if the first load gets too slow
-export async function loadAgriDataset(fetchText: FetchText, borse: string[]) {
-  const loaded = await Promise.all(
+// shortcut: every year of the wanted exchanges is downloaded at boot (~11 MB
+// uncompressed for all six), load years on demand if the first load gets too slow
+/**
+ * Read the given exchanges. One that fails never hides the others: its
+ * `previous` data is kept if any, and the reason is in `errors`.
+ */
+export async function loadAgriDataset(
+  fetchText: FetchText,
+  borse: string[],
+  previous?: AgriDataset
+) {
+  const exchanges = previous ? { ...previous.exchanges } : {}
+  const errors: { [borsa: string]: string } = {}
+  const results = await Promise.allSettled(
     borse.map(borsa => loadExchange(fetchText, borsa))
   )
 
-  return new AgriDataset(
-    loaded.reduce((acc, exchange) => {
-      acc[exchange.borsa] = exchange
-      return acc
-    }, {})
-  )
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      exchanges[borse[index]] = result.value
+    } else {
+      errors[borse[index]] = result.reason.message
+    }
+  })
+
+  if (borse.length && !Object.keys(exchanges).length) {
+    throw new Error(Object.values(errors)[0])
+  }
+
+  return new AgriDataset(exchanges, errors)
 }
 
 /** meta.json of one exchange, to check for updates without reloading all */
@@ -816,6 +836,10 @@ let current: AgriDataset | null = null
 
 export function setAgriDataset(dataset: AgriDataset) {
   current = dataset
+}
+
+export function hasAgriDataset() {
+  return current !== null
 }
 
 export function getAgriDataset() {

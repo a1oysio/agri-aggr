@@ -58,10 +58,6 @@ export async function boot(workspace?: Workspace, pairsFromURL?: string[]) {
   await registerModule('app', modules['app'])
   await store.dispatch('app/boot')
 
-  console.info(`loading agri catalog`)
-  await registerModule('agri', modules['agri'])
-  await store.dispatch('agri/boot')
-
   console.info(`setting up workspace`)
   await registerModule('settings', modules['settings'])
   await store.dispatch('settings/boot')
@@ -79,6 +75,11 @@ export async function boot(workspace?: Workspace, pairsFromURL?: string[]) {
 
   console.info(`preparing active exchanges`)
   await store.dispatch('exchanges/boot')
+
+  // after panes and exchanges: only the borse in use are downloaded
+  console.info(`loading agri catalog`)
+  await registerModule('agri', modules['agri'])
+  await store.dispatch('agri/boot')
 
   for (const paneId in store.state.panes.panes) {
     if (!panesSettings[store.state.panes.panes[paneId].type]) {

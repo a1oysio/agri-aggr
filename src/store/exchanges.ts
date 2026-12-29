@@ -73,7 +73,7 @@ const actions = {
       rootState.app.activeExchanges[id] = !state[id].disabled
     }
   },
-  async toggleExchange({ commit, state, dispatch }, id: string) {
+  async toggleExchange({ commit, state, rootState, dispatch }, id: string) {
     if (isExchangeLocked(id)) {
       return
     }
@@ -84,6 +84,12 @@ const actions = {
       await dispatch('disconnect', id)
     } else {
       await dispatch('connect', id)
+
+      const borsa = id.toLowerCase()
+
+      if (!rootState.agri.meta[borsa]) {
+        await dispatch('agri/load', [borsa], { root: true })
+      }
     }
 
     this.commit('app/EXCHANGE_UPDATED', id)

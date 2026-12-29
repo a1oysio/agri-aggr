@@ -136,6 +136,17 @@ export default class ChartControl {
           this.chart.clearChart()
           this.chart.renderAll()
           break
+        case 'agri/SET_DATA':
+          if (
+            store.state.panes.panes[this.chart.paneId].markets.some(market =>
+              mutation.payload.borse.includes(
+                market.split(':')[0].toLowerCase()
+              )
+            )
+          ) {
+            this.chart.reload()
+          }
+          break
         case 'panes/SET_PANE_MARKETS':
           if (mutation.payload.id === this.chart.paneId) {
             store.state[this.chart.paneId].hiddenMarkets = {}

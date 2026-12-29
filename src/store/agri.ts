@@ -2,9 +2,11 @@ import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
 import { isAgriExchange } from '@/services/productsService'
 import {
   DEFAULT_AGRI_DATA_URL,
+  borsaFolder,
   fetchAgriMeta,
   getAgriBorse,
   getAgriDataset,
+  hasAgriDataset,
   httpFetchText,
   loadAgriDataset,
   setAgriDataset
@@ -82,6 +84,18 @@ const fetchText = httpFetchText(
 const fromDataset = <T>(read: (dataset) => T): Promise<T> =>
   new Promise<T>(resolve => resolve(read(getAgriDataset())))
 
+/** borse turned on, or shown by a pane anyway */
+function wantedBorse(rootState: ModulesState) {
+  const used = Object.values(rootState.panes.panes).flatMap(pane =>
+    (pane.markets || []).map(market => market.split(':')[0])
+  )
+
+  return getAgriBorse().filter(borsa => {
+    const id = borsa.toUpperCase()
+    return !rootState.exchanges[id].disabled || used.includes(id)
+  })
+}
+
 const getters = {
   getProduct: state => (market: string) => state.products[market] || null,
   getUnit: state => (market: string) =>
@@ -115,26 +129,27 @@ const actions = {
     setInterval(() => dispatch('checkForUpdates'), META_CHECK_INTERVAL)
   },
   /**
-   * Reload everything when a meta.json generated_at changed
+   * Reload the borse whose meta.json generated_at changed, or never loaded
    */
-  async checkForUpdates({ state, dispatch }) {
-    try {
-      const borse = getAgriBorse()
-      const metas = await Promise.all(
-        borse.map(borsa => fetchAgriMeta(fetchText, borsa))
+  async checkForUpdates({ state, rootState, dispatch }) {
+    const borse = wantedBorse(rootState)
+    const metas = await Promise.all(
+      borse.map(borsa =>
+        fetchAgriMeta(fetchText, borsa).catch(error => {
+          console.warn('[agri] meta check failed', error.message)
+          return null
+        })
       )
-      const changed = borse.some(
-        (borsa, index) =>
-          !state.meta[borsa] ||
-          !metas[index] ||
-          state.meta[borsa].meta.generated_at !== metas[index].generated_at
-      )
+    )
+    const changed = borse.filter(
+      (borsa, index) =>
+        !state.meta[borsa] ||
+        (metas[index] &&
+          state.meta[borsa].meta.generated_at !== metas[index].generated_at)
+    )
 
-      if (changed) {
-        await dispatch('load')
-      }
-    } catch (error) {
-      console.warn('[agri] meta check failed', error.message)
+    if (changed.length) {
+      await dispatch('load', changed)
     }
   },
   /**
@@ -171,17 +186,42 @@ const actions = {
   fetchSeries(_context, market: string): Promise<AgriSeries> {
     return fromDataset(dataset => dataset.series(market))
   },
-  async load({ commit }) {
+  /** Read the given borse (default: all the wanted ones), keep the others */
+  async load({ commit, dispatch, rootState }, borse?: string[]) {
+    borse = borse || wantedBorse(rootState)
     commit('SET_STATUS', 'loading')
 
     try {
-      const dataset = await loadAgriDataset(fetchText, getAgriBorse())
+      const dataset = await loadAgriDataset(
+        fetchText,
+        borse,
+        hasAgriDataset() ? getAgriDataset() : undefined
+      )
 
       setAgriDataset(dataset)
       // markets with history
       commit('app/SET_HISTORICAL_MARKETS', dataset.markets(), { root: true })
-      commit('SET_DATA', { catalog: dataset.catalog(), meta: dataset.meta() })
+      commit('SET_DATA', {
+        catalog: dataset.catalog(),
+        meta: dataset.meta(),
+        borse: borse.filter(borsa => !dataset.errors[borsa])
+      })
       commit('SET_STATUS', 'ready')
+
+      const failed = Object.keys(dataset.errors)
+
+      if (failed.length) {
+        console.error('[agri] some borse failed to load', dataset.errors)
+        dispatch(
+          'app/showNotice',
+          {
+            id: 'agri-load-error',
+            type: 'error',
+            title: `Dati non aggiornati per: ${failed.map(borsaFolder).join(', ')}. Nuovo tentativo entro 30 minuti.`
+          },
+          { root: true }
+        )
+      }
     } catch (error) {
       console.error('[agri] failed to load catalog', error)
       commit('SET_ERROR', error.message)

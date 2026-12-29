@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   copyLegacyKeys,
+  latestWorkspaceId,
   renameDbExport,
   STORAGE_KEYS
 } from '../src/services/storage'
@@ -38,5 +39,16 @@ describe('storage', () => {
       data: { databaseName: 'agri-aggr', data: [1] }
     })
     await expect(renameDbExport(new Blob(['{}']), 'x')).rejects.toThrow()
+  })
+
+  it('opens the most recently used workspace of a backup', () => {
+    expect(
+      latestWorkspaceId([
+        { id: 'grano-duro', createdAt: 1, updatedAt: 5 },
+        { id: 'soia', createdAt: 9, updatedAt: null },
+        { id: 'mais', createdAt: 2, updatedAt: 3 }
+      ])
+    ).toBe('soia')
+    expect(latestWorkspaceId([])).toBeNull()
   })
 })

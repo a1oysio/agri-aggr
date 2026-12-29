@@ -7,7 +7,12 @@ import notificationService from './notificationService'
 import { PaneType } from '../store/panes'
 import { IndicatorSettings } from '@/store/panesSettings/chart'
 import { SeriesOptions, SeriesOptionsMap } from 'lightweight-charts'
-import { DB_NAME, renameDbExport, STORAGE_KEYS } from './storage'
+import {
+  DB_NAME,
+  latestWorkspaceId,
+  renameDbExport,
+  STORAGE_KEYS
+} from './storage'
 
 export interface ExportedIndicator {
   name: string
@@ -237,33 +242,28 @@ class ImportService {
     await import('dexie')
     const { importDB } = await import('dexie-export-import')
 
-    const currentWorkspaceId = workspacesService.workspace.id
     // before reset: a bad file must not wipe the current data
     const data = await renameDbExport(file, DB_NAME)
 
     await workspacesService.reset()
 
-    let id
+    const db = await importDB(data)
+    const id = latestWorkspaceId(await db.table('workspaces').toArray())
+    db.close()
 
-    const match = file.name.match(/aggr-(\w{4})/)
-
-    if (match && match[1]) {
-      id = match[1]
+    if (id) {
+      localStorage.setItem(STORAGE_KEYS.workspace, id)
     }
 
-    await importDB(data)
-
-    setTimeout(() => {
-      if (id) {
-        localStorage.setItem(STORAGE_KEYS.workspace, id)
-        window.location.href = window.location.href.replace(
-          currentWorkspaceId,
-          ''
-        )
-      } else {
-        window.location.reload()
-      }
-    }, 250)
+    // the url still names a workspace of the previous database
+    window.history.replaceState(
+      null,
+      '',
+      workspacesService.urlStrategy === 'hash'
+        ? window.location.pathname
+        : import.meta.env.BASE_URL
+    )
+    window.location.reload()
   }
 }
 

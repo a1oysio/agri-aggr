@@ -1,3 +1,5 @@
+import type { Workspace } from '@/types/types'
+
 /**
  * Browser storage is shared by every app of the same origin: this fork uses its
  * own names so it never collides with aggr or other forks of it.
@@ -44,6 +46,19 @@ export async function renameDbExport(file: Blob, name: string) {
   json.data.databaseName = name
 
   return new Blob([JSON.stringify(json)], { type: 'text/json' })
+}
+
+/** Workspace to open after restoring a backup: the last one used */
+export function latestWorkspaceId(
+  workspaces: Pick<Workspace, 'id' | 'createdAt' | 'updatedAt'>[]
+): string | null {
+  const [latest] = workspaces
+    .slice()
+    .sort(
+      (a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)
+    )
+
+  return latest ? latest.id : null
 }
 
 /** One time copy of the legacy database, which is only read */

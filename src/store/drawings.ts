@@ -66,6 +66,13 @@ const actions = {
     } catch (error) {
       console.error('[drawings] cannot read saved drawings', error)
     }
+
+    // drawings are shared: another tab saving must not be overwritten here
+    window.addEventListener('storage', event => {
+      if (event.key === DRAWINGS_STORAGE_KEY && event.newValue) {
+        commit('LOAD', JSON.parse(event.newValue))
+      }
+    })
   }
 } as ActionTree<DrawingsState, ModulesState>
 

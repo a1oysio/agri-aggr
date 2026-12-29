@@ -511,7 +511,7 @@ export function campaignDates(
   const payFrom = nextDayMonth(start, terms.payFrom)
   const sellBy = nextDayMonth(payFrom, terms.sellBy)
 
-  if (dayNumber(sellBy) - dayNumber(start) >= 365) {
+  if (sellBy >= `${year + 1}-${terms.start}`) {
     throw new Error(
       'dalla consegna alla data limite non può passare più di un anno'
     )
@@ -571,13 +571,17 @@ export interface StorageCampaign {
   year: number
   label: string // "2025/26" (or "2025" when the campaign ends the same year)
   dates: CampaignDates
-  status: 'complete' | 'ongoing' | 'truncated'
+  status: 'complete' | 'ongoing' | 'truncated' | 'late'
   delivery: StorageSale // first quotation on/after the delivery date
+  deliveryGapDays: number // delivery quotation - delivery date
   sales: StorageSale[] // every quotation from delivery to sellBy
   best: StorageSale // highest gain (earliest on ties)
   deadline: StorageSale // last quotation on/before sellBy (forced sale)
   deadlineGapDays: number // sellBy - last quotation (product not quoted until sellBy)
 }
+
+/** Delivery quoted later than this: not a price at delivery any more */
+export const LATE_DELIVERY_DAYS = 60
 
 export interface StorageWeekStats {
   week: number
@@ -605,13 +609,15 @@ export interface StorageAnalysis {
  * - Delivery price = first quotation on/after the delivery date: products that
  *   disappear from the list reappear at harvest, possibly after that date.
  * - Statistics use only complete campaigns: not `ongoing` (sell-by date after
- *   the latest published observation) nor `truncated` (data start after the
- *   delivery date).
+ *   `lastDate`, the latest list of the exchange: a product may have been dropped
+ *   before), nor `truncated` (data start after the delivery date), nor `late`
+ *   (first quotation more than LATE_DELIVERY_DAYS after the delivery date).
  */
 export function computeStorage(
   points: RawPoint[],
   terms: StorageTerms,
-  field: PriceField = 'mid'
+  field: PriceField = 'mid',
+  lastDate?: string
 ): StorageAnalysis {
   const quoted = points
     .map(([date, low, high]) => ({
@@ -634,9 +640,10 @@ export function computeStorage(
   }
 
   const firstDate = quoted[0].date
-  const lastDate = quoted[quoted.length - 1].date
+  const lastQuoted = quoted[quoted.length - 1].date
+  const dataEnd = lastDate > lastQuoted ? lastDate : lastQuoted
   const firstYear = +firstDate.slice(0, 4) - 1
-  const lastYear = +lastDate.slice(0, 4)
+  const lastYear = +lastQuoted.slice(0, 4)
 
   for (let year = firstYear; year <= lastYear; year++) {
     const dates = campaignDates(terms, year)
@@ -679,6 +686,7 @@ export function computeStorage(
 
     const deadline = sales[sales.length - 1]
     const endYear = +dates.sellBy.slice(0, 4)
+    const deliveryGapDays = dayNumber(sales[0].date) - dayNumber(dates.start)
 
     campaigns.push({
       year,
@@ -690,10 +698,13 @@ export function computeStorage(
       status:
         firstDate > dates.start
           ? 'truncated'
-          : lastDate < dates.sellBy
+          : dataEnd < dates.sellBy
             ? 'ongoing'
-            : 'complete',
+            : deliveryGapDays > LATE_DELIVERY_DAYS
+              ? 'late'
+              : 'complete',
       delivery: sales[0],
+      deliveryGapDays,
       sales,
       best,
       deadline,

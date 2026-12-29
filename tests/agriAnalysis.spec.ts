@@ -366,6 +366,45 @@ describe('computeStorage', () => {
   })
 })
 
+describe('computeStorage status', () => {
+  test('a product dropped from the list is not ongoing for ever', () => {
+    const points: RawPoint[] = [
+      ['2023-09-25', 290, 290],
+      ['2023-10-02', 300, 300],
+      ['2024-01-08', 310, 310] // last quotation, before the sell-by date
+    ]
+    const status = (lastDate?: string) =>
+      computeStorage(points, SOY, 'mid', lastDate).campaigns[0].status
+
+    expect(status('2024-07-15')).toBe('ongoing')
+    expect(status('2024-09-02')).toBe('complete')
+  })
+
+  test('delivery quoted too late: kept out of the statistics', () => {
+    const result = computeStorage(
+      [
+        ['2023-09-25', 290, 290],
+        ['2024-03-04', 300, 300],
+        ['2024-07-29', 330, 330],
+        ['2024-08-05', 330, 330]
+      ],
+      SOY
+    )
+
+    expect(result.campaigns[0].status).toBe('late')
+    expect(result.campaigns[0].deliveryGapDays).toBe(155)
+    expect(result.complete).toEqual([])
+  })
+
+  test('terms shorter than one year are valid in leap years too', () => {
+    const terms = { ...SOY, sellBy: '09-30' }
+
+    expect(campaignDates(terms, 2023).sellBy).toBe('2024-09-30')
+    expect(() => campaignDates({ ...SOY, sellBy: '10-01' }, 2022)).toThrow()
+    expect(() => campaignDates({ ...SOY, sellBy: '10-01' }, 2023)).toThrow()
+  })
+})
+
 describe.skipIf(!existsSync(REAL))('real data VERONA:73 storage', () => {
   test('delivery price is the first CSV quotation on/after 1 october', () => {
     const rows = readdirSync(REAL)

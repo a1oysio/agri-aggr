@@ -166,6 +166,7 @@ import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '../panes/PaneHeader.vue'
 import StorageTermsForm from '../storageAnalysis/StorageTermsForm.vue'
 import {
+  LATE_DELIVERY_DAYS,
   StorageTerms,
   StrategyParams,
   StrategyResult,
@@ -230,11 +231,15 @@ export default class Strategy extends Mixins(PaneMixin) {
     return costUnitOf(this.$store.getters['agri/getUnit'](this.market)) || ''
   }
 
-  get generatedAt() {
+  get borsaMeta() {
     const borsa = this.market && this.market.split(':')[0].toLowerCase()
     const meta = borsa && this.$store.state.agri.meta[borsa]
 
-    return meta ? meta.meta.generated_at : null
+    return meta ? meta.meta : null
+  }
+
+  get generatedAt() {
+    return this.borsaMeta && this.borsaMeta.generated_at
   }
 
   get valid() {
@@ -264,7 +269,8 @@ export default class Strategy extends Mixins(PaneMixin) {
       const analysis = computeStorage(
         this.points,
         this.terms,
-        this.settings.priceField
+        this.settings.priceField,
+        this.borsaMeta && this.borsaMeta.last_date
       )
 
       return analysis.campaigns.length
@@ -286,7 +292,8 @@ export default class Strategy extends Mixins(PaneMixin) {
       'Si valuta solo il prezzo settimanale (niente dati intraday): si vende alla quotazione, non alla soglia. ' +
       'Le settimane non quotate non sono giorni di vendita. Margine = netto − costo di produzione. ' +
       '"vs consegna" = netto − prezzo alla consegna; "vs migliore" = netto − miglior netto della campagna (a posteriori). ' +
-      'Statistiche solo sulle campagne complete. Non considera interessi, cali peso o trasporto. ' +
+      `Statistiche solo sulle campagne complete e con la prima quotazione entro ${LATE_DELIVERY_DAYS} giorni dalla consegna. ` +
+      'Non considera interessi, cali peso o trasporto. ' +
       'I risultati passati non garantiscono quelli futuri: poche campagne, campione piccolo.'
     )
   }
@@ -331,7 +338,9 @@ export default class Strategy extends Mixins(PaneMixin) {
       ? 'in corso'
       : r.campaign.status === 'truncated'
         ? 'dati incompleti'
-        : ''
+        : r.campaign.status === 'late'
+          ? 'consegna tardiva'
+          : ''
   }
 
   signClass(value: number) {

@@ -237,6 +237,12 @@
               <td v-tippy :title="saleTitle(campaign.delivery)">
                 {{ formatDate(campaign.delivery.date) }}
                 <strong>{{ formatPrice(campaign.delivery.price) }}</strong>
+                <i
+                  v-if="campaign.deliveryGapDays > 7"
+                  class="icon-warning"
+                  v-tippy
+                  :title="`Prima quotazione ${campaign.deliveryGapDays} giorni dopo la data di consegna`"
+                ></i>
               </td>
               <td v-tippy :title="saleTitle(campaign.best)">
                 {{ formatDate(campaign.best.date) }}
@@ -275,6 +281,7 @@ import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '../panes/PaneHeader.vue'
 import StorageTermsForm from './StorageTermsForm.vue'
 import {
+  LATE_DELIVERY_DAYS,
   StorageAnalysis as StorageAnalysisData,
   StorageCampaign,
   StorageSale,
@@ -362,11 +369,15 @@ export default class StorageAnalysis extends Mixins(PaneMixin) {
       .padStart(2, '0')}`
   }
 
-  get generatedAt() {
+  get borsaMeta() {
     const borsa = this.market && this.market.split(':')[0].toLowerCase()
     const meta = borsa && this.$store.state.agri.meta[borsa]
 
-    return meta ? meta.meta.generated_at : null
+    return meta ? meta.meta : null
+  }
+
+  get generatedAt() {
+    return this.borsaMeta && this.borsaMeta.generated_at
   }
 
   get analysis(): StorageAnalysisData {
@@ -375,7 +386,12 @@ export default class StorageAnalysis extends Mixins(PaneMixin) {
     }
 
     try {
-      return computeStorage(this.points, this.terms, this.settings.priceField)
+      return computeStorage(
+        this.points,
+        this.terms,
+        this.settings.priceField,
+        this.borsaMeta && this.borsaMeta.last_date
+      )
     } catch (error) {
       this.$nextTick(() => (this.error = error.message))
       return null
@@ -391,6 +407,8 @@ export default class StorageAnalysis extends Mixins(PaneMixin) {
       'Guadagno = netto − prezzo alla consegna. Si vende solo nelle settimane quotate, alla data di rilevazione. ' +
       'Mediana e banda min–max usano solo le campagne complete, ' +
       `nelle settimane quotate in almeno ${SEASONAL_MIN_SEASONS} campagne. ` +
+      'Statistiche escluse per le campagne in corso, con dati incompleti o con la prima quotazione ' +
+      `oltre ${LATE_DELIVERY_DAYS} giorni dopo la consegna. ` +
       'Non considera interessi, cali peso o costi di trasporto.'
     )
   }
@@ -697,7 +715,9 @@ export default class StorageAnalysis extends Mixins(PaneMixin) {
       ? 'in corso'
       : campaign.status === 'truncated'
         ? 'dati incompleti'
-        : ''
+        : campaign.status === 'late'
+          ? 'consegna tardiva'
+          : ''
   }
 
   signClass(value: number) {

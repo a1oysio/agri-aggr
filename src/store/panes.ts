@@ -1,6 +1,5 @@
-import aggregatorService from '@/services/aggregatorService'
 import workspacesService from '@/services/workspacesService'
-import { getBucketId, slugify, uniqueName } from '@/utils/helpers'
+import { slugify, uniqueName } from '@/utils/helpers'
 import { registerModule } from '@/utils/store'
 import Vue from 'vue'
 import { MutationTree, ActionTree, GetterTree, Module } from 'vuex'
@@ -221,25 +220,10 @@ const actions = {
     // new listeners stored here
     const marketsListeners: MarketsListeners = {}
 
-    // bucketed markets stored here
-    const buckets = {}
-
     for (const paneId in state.panes) {
       let paneMarkets = state.panes[paneId].markets
       if (markets && (!id || paneId === id)) {
         paneMarkets = markets
-      }
-
-      if (
-        state.panes[paneId].type === 'counters' ||
-        state.panes[paneId].type === 'stats'
-      ) {
-        // market used in a bucket
-        const bucketId = getBucketId(paneMarkets)
-
-        if (!buckets[bucketId]) {
-          buckets[bucketId] = paneMarkets
-        }
       }
 
       for (const marketKey of paneMarkets) {
@@ -250,7 +234,7 @@ const actions = {
           } else {
             const [exchange, pair] = parseMarket(marketKey)
 
-            marketsListeners[marketKey] = getMarketProduct(exchange, pair, true)
+            marketsListeners[marketKey] = getMarketProduct(exchange, pair)
 
             marketsListeners[marketKey].listeners = 0
           }
@@ -273,33 +257,18 @@ const actions = {
       .concat(Object.keys(state.marketsListeners))
       .filter((v, i, a) => a.indexOf(v) === i)
 
-    const toConnect = []
-    const toDisconnect = []
-
     for (const market of allUniqueMarkets) {
       const previousListeners = originalListeners[market]
       const currentListeners =
         marketsListeners[market] && marketsListeners[market].listeners
 
-      if (!previousListeners && currentListeners) {
-        toConnect.push(market)
-      } else if (previousListeners && !currentListeners) {
-        toDisconnect.push(market)
-
+      if (previousListeners && !currentListeners) {
         if (state.marketsListeners[market]) {
           // dlete market from store
           delete state.marketsListeners[market]
         }
       }
     }
-
-    aggregatorService.connect(toConnect)
-    aggregatorService.disconnect(toDisconnect)
-
-    aggregatorService.dispatch({
-      op: 'updateBuckets',
-      data: buckets
-    })
 
     commit('SET_MARKETS_LISTENERS', marketsListeners)
 

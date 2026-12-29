@@ -4,7 +4,6 @@ import Vue from 'vue'
 import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
 import { ModulesState } from '.'
 import TimeframeDialog from '../components/TimeframeDialog.vue'
-import { getApiSupportedMarkets } from '../services/productsService'
 
 export interface Notice {
   id?: string
@@ -67,8 +66,7 @@ const state = {
 } as AppState
 
 const actions = {
-  async boot({ commit, dispatch }) {
-    await dispatch('getApiSupportedPairs')
+  async boot({ commit }) {
     commit(
       'SET_API_SUPPORTED_TIMEFRAMES',
       import.meta.env.VITE_APP_API_SUPPORTED_TIMEFRAMES
@@ -193,10 +191,6 @@ const actions = {
     }
 
     commit('TOGGLE_SEARCH', false)
-  },
-  async getApiSupportedPairs({ commit }) {
-    const markets = await getApiSupportedMarkets()
-    commit('SET_HISTORICAL_MARKETS', markets)
   }
 } as ActionTree<AppState, ModulesState>
 

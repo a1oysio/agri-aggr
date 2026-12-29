@@ -3,6 +3,7 @@ import App from './App.vue'
 import VueTippy, { TippyComponent } from 'vue-tippy'
 import './assets/sass/app.scss'
 import store from './store'
+import workspacesService from './services/workspacesService'
 
 import Editable from '@/components/framework/Editable.vue'
 import DropdownComponent from '@/components/framework/Dropdown.vue'
@@ -37,8 +38,21 @@ if ('serviceWorker' in navigator) {
   })
 }
 
+// after a deploy the chunks of the previous version are gone: load the new one
+// (once a minute at most, not in a loop when offline)
+window.addEventListener('vite:preloadError', () => {
+  const key = 'agri-aggr:preload-reload'
+
+  if (Date.now() - +sessionStorage.getItem(key) > 60000) {
+    sessionStorage.setItem(key, Date.now().toString())
+    window.location.reload()
+  }
+})
+
 new Vue({
   el: '#app',
   store,
   render: h => h(App)
 })
+
+workspacesService.initialize()

@@ -36,24 +36,15 @@
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator'
 
-import aggregatorService from './services/aggregatorService'
-
 import Loader from '@/components/framework/Loader.vue'
 import Notices from '@/components/framework/Notices.vue'
 import Menu from '@/components/Menu.vue'
 
 import Panes from '@/components/panes/Panes.vue'
 
-import upFavicon from '@/assets/up.png'
-import downFavicon from '@/assets/down.png'
-
-import { Notice } from '@/store/app'
-
 import workspacesService from '@/services/workspacesService'
-import { formatMarketPrice } from '@/services/productsService'
 import dialogService from '@/services/dialogService'
 import importService from '@/services/importService'
-import { pathToBase64 } from './utils/helpers'
 
 @Component({
   name: 'App',
@@ -62,25 +53,12 @@ import { pathToBase64 } from './utils/helpers'
     Notices,
     Panes,
     Loader
-  },
-  watch: {
-    '$store.state.panes.marketsListeners'(newMarkets, previousMarkets) {
-      if (newMarkets !== previousMarkets) {
-        this.refreshMainMarkets(newMarkets)
-      }
-    }
   }
 })
 export default class App extends Vue {
-  price: string = null
   showStuck = false
 
-  private mainPrices: { [marketKey: string]: number }
-  private mainMarkets: string[]
-  private faviconElement: HTMLLinkElement
   private stuckTimeout: number
-  private mainPair: string
-  private favicons: { up?: string; down?: string }
 
   get showSearch() {
     return this.$store.state.app.showSearch
@@ -126,85 +104,13 @@ export default class App extends Vue {
   }
 
   async mounted() {
-    aggregatorService.on('notice', (notice: Notice) => {
-      this.$store.dispatch('app/showNotice', notice)
-    })
     document.addEventListener('keydown', this.onDocumentKeyPress)
 
     this.bindDropFile()
-    this.startUpdatingPrice()
   }
 
   beforeDestroy() {
     this.unbindDropFile()
-    this.stopUpdatingPrice()
-  }
-
-  updatePrice(tickers) {
-    let price = 0
-    let count = 0
-
-    for (const marketKey of this.mainMarkets) {
-      if (tickers[marketKey]) {
-        this.mainPrices[marketKey] = tickers[marketKey].price
-      }
-
-      if (!this.mainPrices[marketKey]) {
-        continue
-      }
-
-      price += this.mainPrices[marketKey]
-      count++
-    }
-
-    if (count) {
-      price = price / count
-
-      if (this.price !== null) {
-        if (price > +this.price) {
-          this.updateFavicon('up')
-        } else if (price < +this.price) {
-          this.updateFavicon('down')
-        }
-      }
-
-      this.price = formatMarketPrice(price, this.mainPair)
-    } else {
-      this.price = null
-      this.updateFavicon('neutral')
-    }
-  }
-
-  async startUpdatingPrice() {
-    const up = await pathToBase64(upFavicon)
-    const down = await pathToBase64(downFavicon)
-    this.favicons = {
-      up,
-      down
-    }
-
-    aggregatorService.on('tickers', this.updatePrice)
-  }
-
-  stopUpdatingPrice() {
-    aggregatorService.off('tickers', this.updatePrice)
-    this.price = null
-  }
-
-  updateFavicon(direction: 'up' | 'down' | 'neutral') {
-    if (!this.faviconElement) {
-      this.faviconElement = document.createElement('link')
-      this.faviconElement.id = 'favicon'
-      this.faviconElement.rel = 'shortcut icon'
-
-      document.head.appendChild(this.faviconElement)
-    }
-
-    if (direction === 'up') {
-      this.faviconElement.href = this.favicons.up
-    } else {
-      this.faviconElement.href = this.favicons.down
-    }
   }
 
   onDocumentKeyPress(event: KeyboardEvent) {
@@ -288,27 +194,6 @@ export default class App extends Vue {
         })
       }
     }
-  }
-  refreshMainMarkets(markets) {
-    const marketsByNormalizedPair = {}
-    for (const id in markets) {
-      const pair = markets[id].local
-      if (!marketsByNormalizedPair[pair]) {
-        marketsByNormalizedPair[pair] = 0
-      }
-
-      marketsByNormalizedPair[pair] += markets[id].listeners
-    }
-
-    this.mainPair = Object.keys(marketsByNormalizedPair).sort(
-      (a, b) => marketsByNormalizedPair[b] - marketsByNormalizedPair[a]
-    )[0]
-
-    this.mainMarkets = Object.keys(markets)
-      .filter(id => markets[id].local === this.mainPair)
-      .map(id => markets[id].exchange + ':' + markets[id].pair)
-
-    this.mainPrices = {}
   }
 }
 </script>

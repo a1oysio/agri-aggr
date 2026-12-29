@@ -11,8 +11,7 @@ export const STORAGE_KEYS = {
   version: 'agri-aggr:version',
   workspace: 'agri-aggr:workspace',
   dismissedContext: 'agri-aggr:dismissedContext',
-  author: 'agri-aggr:author',
-  API_SUPPORTED_PAIRS: 'agri-aggr:API_SUPPORTED_PAIRS'
+  author: 'agri-aggr:author'
 }
 
 const KEYS_MARKER = 'agri-aggr:migrated-keys'

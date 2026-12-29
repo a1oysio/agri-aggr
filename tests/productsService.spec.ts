@@ -3,9 +3,6 @@ import { describe, expect, test, vi } from 'vitest'
 vi.mock('@/store', () => ({
   default: { state: { app: { historicalMarkets: [] } } }
 }))
-vi.mock('@/utils/constants', () => ({ PRODUCTS_EXPIRES_AFTER: 0 }))
-vi.mock('@/services/aggregatorService', () => ({ default: {} }))
-vi.mock('@/services/workspacesService', () => ({ default: {} }))
 
 import {
   getMarketProduct,

@@ -22,7 +22,6 @@ import { databaseUpgrades, workspaceUpgrades } from './migrations'
 import { PanesState } from '@/store/panes'
 import alertService, { MarketAlerts } from './alertService'
 import dialogService from './dialogService'
-import { stripStablePair } from './productsService'
 import notificationService from './notificationService'
 import { copyLegacyDatabase, DB_NAME, STORAGE_KEYS } from './storage'
 
@@ -349,7 +348,7 @@ class WorkspacesService {
     if (urlPairs && urlPairs.trim().length > 4) {
       this.pairsFromURL = urlPairs
         .split(/\+|,/)
-        .map(pair => stripStablePair(pair.toUpperCase()))
+        .map(pair => pair.toUpperCase())
     }
 
     return workspace
@@ -592,18 +591,6 @@ class WorkspacesService {
 
   removeWorkspace(id: string) {
     return this.db.delete('workspaces', id)
-  }
-
-  saveProducts(storage: ProductsStorage) {
-    return this.db.put('products', storage)
-  }
-
-  getProducts(exchangeId: string) {
-    return this.db.get('products', exchangeId)
-  }
-
-  deleteProducts(exchangeId: string) {
-    return this.db.delete('products', exchangeId)
   }
 
   saveGifs(storage: GifsStorage) {

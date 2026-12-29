@@ -38,11 +38,9 @@ import {
 } from '@/components/chart/options'
 import dialogService from '@/services/dialogService'
 import { ChartPaneState, PriceScaleSettings } from '@/store/panesSettings/chart'
-import aggregatorService from '@/services/aggregatorService'
 import workspacesService from '@/services/workspacesService'
 import {
   isAgriMarket,
-  stripStablePair,
   marketDecimals
 } from '@/services/productsService'
 import alertService, {
@@ -88,7 +86,6 @@ import {
   PrependState,
   filterPrependedBars,
   getPrependBars,
-  getPrependFromTickers,
   registerPrependFromHistorical
 } from './prepend'
 import {
@@ -153,7 +150,6 @@ export default class Chart {
   private _releaseQueueInterval: number
   private _releasePanTimeout: number
   private _queueHandler = this.releaseQueue.bind(this)
-  private _refreshDecimalsHandler = this.refreshAutoDecimals.bind(this)
   private _promiseOfMarkets: Promise<void>
   private _promiseOfMarketsRender: Promise<void>
   private _priceIndicatorId: string
@@ -180,8 +176,6 @@ export default class Chart {
     this.setTimezoneOffset(store.state.settings.timezoneOffset)
     this.refreshMarkets()
     this.fetch()
-
-    aggregatorService.on('decimals', this._refreshDecimalsHandler)
 
     this.fillGapsWithEmpty = Boolean(store.state[this.paneId].fillGapsWithEmpty)
   }
@@ -217,7 +211,7 @@ export default class Chart {
       let localPair = marketKey
 
       if (market) {
-        localPair = stripStablePair(market.local)
+        localPair = market.local
       }
 
       // build up markets
@@ -264,10 +258,6 @@ export default class Chart {
     this.refreshAutoDecimals()
 
     filterPrependedBars(this.prepend, this.marketsFilters)
-
-    if (this.isPrepending) {
-      getPrependFromTickers(this.prepend, this.marketsFilters)
-    }
   }
 
   /**
@@ -1073,8 +1063,6 @@ export default class Chart {
     this.removeChart()
     this.clearQueue()
     this.clearRecycle()
-
-    aggregatorService.off('decimals', this._refreshDecimalsHandler)
   }
 
   /**
@@ -2801,33 +2789,6 @@ export default class Chart {
     }
 
     this._timeToRecycle = now + 900000
-  }
-
-  async createAlertAtPrice(price, timestamp) {
-    if (!store.state.settings.alerts) {
-      if (
-        !(await dialogService.confirm({
-          title: 'Alerts are disabled',
-          message: 'Enable alerts ?',
-          ok: 'Yes please'
-        }))
-      ) {
-        return
-      }
-
-      store.commit('settings/TOGGLE_ALERTS', true)
-    }
-
-    const market = this.mainIndex
-
-    const alert: MarketAlert = {
-      price,
-      market,
-      timestamp,
-      active: false
-    }
-
-    alertService.createAlert(alert, this.getPrice())
   }
 
   async refreshChartDimensions() {

@@ -1,4 +1,3 @@
-import aggregatorService from '@/services/aggregatorService'
 import Vue from 'vue'
 import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
 import { ModulesState } from '.'
@@ -80,41 +79,13 @@ const actions = {
 
     commit('TOGGLE_EXCHANGE', id)
 
-    if (state[id].disabled) {
-      await dispatch('disconnect', id)
-    } else {
-      await dispatch('connect', id)
+    const borsa = id.toLowerCase()
 
-      const borsa = id.toLowerCase()
-
-      if (!rootState.agri.meta[borsa]) {
-        await dispatch('agri/load', [borsa], { root: true })
-      }
+    if (!state[id].disabled && !rootState.agri.meta[borsa]) {
+      await dispatch('agri/load', [borsa], { root: true })
     }
 
     this.commit('app/EXCHANGE_UPDATED', id)
-  },
-  async disconnect({ rootState }, id: string) {
-    const exchangeRegex = new RegExp(`^${id}:`, 'i')
-    const markets = Object.keys(rootState.panes.marketsListeners).filter(p =>
-      exchangeRegex.test(p)
-    )
-
-    console.log(
-      `[exchanges.${id}] manually disconnecting ${markets.join(', ')}`
-    )
-
-    await aggregatorService.disconnect(markets)
-  },
-  async connect({ rootState }, id: string) {
-    const exchangeRegex = new RegExp(`^${id}:`, 'i')
-    const markets = Object.keys(rootState.panes.marketsListeners).filter(p =>
-      exchangeRegex.test(p)
-    )
-
-    console.log(`[exchanges.${id}] manually connecting ${markets.join(', ')}`)
-
-    await aggregatorService.connect(markets)
   }
 } as ActionTree<ExchangesState, ModulesState>
 

@@ -65,7 +65,7 @@ export const databaseUpgrades = {
 
     for (const market of markets) {
       const [exchange, pair] = parseMarket(market)
-      const { local } = getMarketProduct(exchange, pair, true)
+      const { local } = getMarketProduct(exchange, pair)
 
       const record = (await objectStore.get(market)) as any
 

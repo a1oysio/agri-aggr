@@ -13,12 +13,7 @@ import {
   splitColorCode
 } from '@/utils/colors'
 import { ModulesState } from '.'
-import {
-  AggregationLength,
-  PreviousSearchSelection,
-  SlippageMode
-} from '@/types/types'
-import aggregatorService from '@/services/aggregatorService'
+import { PreviousSearchSelection } from '@/types/types'
 import { getTimeframeForHuman } from '@/utils/helpers'
 import { isTouchSupported } from '@/utils/touchevent'
 import { getMarketProduct, parseMarket } from '../services/productsService'
@@ -26,9 +21,6 @@ import { getMarketProduct, parseMarket } from '../services/productsService'
 export type AudioFilters = { [id: string]: boolean }
 export interface SettingsState {
   preferQuoteCurrencySize?: boolean
-  calculateSlippage?: SlippageMode
-  aggregationLength?: AggregationLength
-  wsProxyUrl: string
   theme?: string
   backgroundColor?: string
   textColor?: string
@@ -70,35 +62,7 @@ const state = Object.assign(
 ) as SettingsState
 
 const actions = {
-  async boot({ state, dispatch }) {
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: { key: 'calculateSlippage', value: state.calculateSlippage }
-    })
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: { key: 'aggregationLength', value: state.aggregationLength }
-    })
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: {
-        key: 'preferQuoteCurrencySize',
-        value: state.preferQuoteCurrencySize
-      }
-    })
-
-    if (state.wsProxyUrl) {
-      aggregatorService.dispatch({
-        op: 'configureAggregator',
-        data: {
-          key: 'wsProxyUrl',
-          value: state.wsProxyUrl
-        }
-      })
-    }
-
+  async boot({ dispatch }) {
     dispatch('updateCSS')
   },
   async setColor(
@@ -296,7 +260,7 @@ const actions = {
 
     for (const market of sortedSelection) {
       const [exchange, pair] = parseMarket(market)
-      const product = getMarketProduct(exchange, pair, true)
+      const product = getMarketProduct(exchange, pair)
 
       const local = product.local
 
@@ -341,62 +305,6 @@ const mutations = {
     } else {
       Vue.delete(state.storageTerms, market)
     }
-  },
-  SET_QUOTE_AS_PREFERED_CURRENCY(state, value) {
-    state.preferQuoteCurrencySize = value ? true : false
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: {
-        key: 'preferQuoteCurrencySize',
-        value: state.preferQuoteCurrencySize
-      }
-    })
-
-    this.dispatch('app/showNotice', {
-      type: 'error',
-      icon: 'icon-warning -large pt0',
-      html: true,
-      title: `<div class="ml8"><strong>Reload required</strong><br>A reload is required to change the preferred currency.</div>`,
-      action() {
-        window.location.reload()
-      }
-    })
-  },
-  TOGGLE_SLIPPAGE(state) {
-    const values: SlippageMode[] = [false, 'bps', 'price']
-
-    const index = Math.max(0, values.indexOf(state.calculateSlippage))
-
-    state.calculateSlippage = values[(index + 1) % values.length]
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: { key: 'calculateSlippage', value: state.calculateSlippage }
-    })
-  },
-  TOGGLE_AGGREGATION(state) {
-    const values: AggregationLength[] = [0, 1, 10, 100, 1000, -1]
-
-    const index = Math.max(0, values.indexOf(state.aggregationLength))
-
-    state.aggregationLength = values[(index + 1) % values.length]
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: { key: 'aggregationLength', value: state.aggregationLength }
-    })
-  },
-  SET_WS_PROXY_URL(state, value) {
-    state.wsProxyUrl = value || null
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: {
-        key: 'wsProxyUrl',
-        value: state.wsProxyUrl
-      }
-    })
   },
   TOGGLE_ANIMATIONS(state) {
     state.disableAnimations = !state.disableAnimations

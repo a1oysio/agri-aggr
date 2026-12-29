@@ -12,7 +12,6 @@
  * Not used for single cryptocurrency charts (composite price) due to potential inaccuracy of past price.
  */
 
-import aggregatorService from '@/services/aggregatorService'
 import { parseMarket } from '@/services/productsService'
 import { resetBar } from './bars'
 import { HistoricalResponse } from '@/services/historicalService'
@@ -91,38 +90,6 @@ export async function registerPrependFromRealtime(
     exchange: exchange,
     cbuy: 1,
     csell: 1
-  }
-}
-
-/**
- * Retrieve known prices from the shared aggregator, through the tickers event
- * @param prepend The current state containing market bars data.
- * @param filters A map of market identifiers to boolean values for filtering.
- */
-export async function getPrependFromTickers(
-  prepend: PrependState,
-  filters: { [market: string]: boolean }
-) {
-  const tickers = await aggregatorService.getAllTickers()
-
-  for (const market in tickers) {
-    const price = tickers[market].price
-
-    if (!price || typeof filters[market] === 'undefined') {
-      continue
-    }
-
-    const [exchange, pair] = parseMarket(market)
-
-    prepend.bars[market] = {
-      time: prepend.time,
-      close: price,
-      high: price,
-      low: price,
-      open: price,
-      exchange: exchange,
-      pair: pair
-    }
   }
 }
 

@@ -346,26 +346,6 @@ export default {
 
     sellColor() {
       return this.$store.state.settings.sellColor
-    },
-
-    aggregationLength() {
-      return this.$store.state.settings.aggregationLength
-    },
-
-    aggregationLengthLabel() {
-      if (this.aggregationLength < 0) {
-        return 'RAW'
-      }
-
-      return this.aggregationLength + 'ms'
-    },
-
-    preferQuoteCurrencySize() {
-      return this.$store.state.settings.preferQuoteCurrencySize
-    },
-
-    calculateSlippage() {
-      return this.$store.state.settings.calculateSlippage
     }
   },
 

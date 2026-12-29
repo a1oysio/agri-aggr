@@ -737,15 +737,3 @@ export function displayCanvasInPopup(canvas) {
     alert('Popup window creation failed. Please check your browser settings.')
   }
 }
-
-export async function pathToBase64(path): Promise<string> {
-  const response = await fetch(path)
-  const blob = await response.blob()
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onloadend = () => resolve(reader.result as string)
-    reader.onerror = reject
-    reader.readAsDataURL(blob)
-  })
-}

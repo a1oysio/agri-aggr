@@ -8,7 +8,6 @@ import monthlyReturns from './monthlyReturns'
 import watchlist from './watchlist'
 import seasonality from './seasonality'
 import storageAnalysis from './storageAnalysis'
-import strategy from './strategy'
 import marketMap from './marketMap'
 import bulletin from './bulletin'
 
@@ -23,7 +22,6 @@ export default {
   watchlist,
   seasonality,
   'storage-analysis': storageAnalysis,
-  strategy,
   'market-map': marketMap,
   bulletin
 }

@@ -29,7 +29,6 @@ export enum PaneType {
   watchlist = 'watchlist',
   seasonality = 'seasonality',
   'storage-analysis' = 'storage-analysis',
-  strategy = 'strategy',
   'market-map' = 'market-map',
   bulletin = 'bulletin'
 }

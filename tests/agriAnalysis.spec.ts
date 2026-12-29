@@ -9,8 +9,6 @@ import {
   computeQuoteChange,
   computeSeasonality,
   computeStorage,
-  simulateStrategy,
-  StrategyParams,
   computeLagChanges,
   summarizeBulletin,
   campaignDates,
@@ -591,90 +589,5 @@ describe('pickBand', () => {
   test('compares the % rounded as displayed (2 decimals)', () => {
     expect(pickBand(2.996, bands).id).toBe('b') // shown as +3,00%
     expect(pickBand(2.994, bands).id).toBe('a') // shown as +2,99%
-  })
-})
-
-describe('simulateStrategy', () => {
-  // same data as computeStorage: SOY terms, 2 EUR/week from 1 january
-  const points: RawPoint[] = [
-    ['2023-09-25', 290, 290], // data start before the first delivery
-    ['2023-10-02', 300, 300],
-    ['2023-11-06', null, null],
-    ['2024-01-08', 310, 310],
-    ['2024-07-29', 330, 330],
-    ['2024-10-07', 400, 400],
-    ['2025-01-06', 420, 420],
-    ['2025-07-28', 410, 410],
-    ['2025-10-06', 380, 380]
-  ]
-  const analysis = computeStorage(points, SOY)
-  const base: StrategyParams = {
-    productionCost: 300,
-    takeProfit: null,
-    takeProfitUnit: 'eur',
-    stopLoss: null,
-    stopLossUnit: 'eur'
-  }
-  const run = (p: Partial<StrategyParams>) =>
-    simulateStrategy(analysis, { ...base, ...p })
-  const byLabel = (r: ReturnType<typeof run>) =>
-    Object.fromEntries(r.results.map(x => [x.campaign.label, x]))
-
-  test('no thresholds: deadline for complete, open for ongoing', () => {
-    const r = byLabel(run({}))
-
-    expect(r['2023/24']).toMatchObject({ reason: 'deadline', margin: -32 })
-    expect(r['2023/24'].exit.date).toBe('2024-07-29')
-    expect(r['2025/26'].reason).toBe('open')
-  })
-
-  test('take profit in EUR and % sells at the first quotation reaching it', () => {
-    // net 300, 306, 268: +5 EUR -> 305 reached on 2024-01-08
-    const eur = byLabel(run({ takeProfit: 5 }))['2023/24']
-    expect(eur).toMatchObject({ reason: 'tp', margin: 6, vsDelivery: 6 })
-    expect(eur.exit.date).toBe('2024-01-08')
-    // +2% of 300 = 306: reached exactly
-    expect(
-      byLabel(run({ takeProfit: 2, takeProfitUnit: 'pct' }))['2023/24'].reason
-    ).toBe('tp')
-    // +3% = 309: never reached
-    expect(
-      byLabel(run({ takeProfit: 3, takeProfitUnit: 'pct' }))['2023/24'].reason
-    ).toBe('deadline')
-  })
-
-  test('stop loss wins when both levels are met; delivery counts', () => {
-    const r = byLabel(
-      run({ productionCost: 400, stopLoss: 20, takeProfit: 100 })
-    )
-
-    // 2023/24: delivery net 300 <= 380 -> sold at delivery
-    expect(r['2023/24']).toMatchObject({
-      reason: 'sl',
-      margin: -100,
-      vsDelivery: 0
-    })
-    expect(r['2023/24'].exit.date).toBe('2023-10-02')
-    // 2024/25: nets 400, 418, 350 -> stop loss on the last quotation
-    expect(r['2024/25'].exit.date).toBe('2025-07-28')
-    expect(r['2024/25'].vsBest).toBe(350 - 418)
-    // equal levels: stop loss first
-    expect(byLabel(run({ stopLoss: 0, takeProfit: 0 }))['2023/24'].reason).toBe(
-      'sl'
-    )
-  })
-
-  test('summary uses complete campaigns only', () => {
-    const { summary } = run({
-      productionCost: 400,
-      stopLoss: 20,
-      takeProfit: 100
-    })
-
-    expect(summary.n).toBe(2)
-    expect(summary.reasons).toEqual({ tp: 0, sl: 2, deadline: 0 })
-    expect(summary.marginWorst).toBe(-100)
-    expect(summary.lossCount).toBe(2)
-    expect(summary.beatDelivery).toBe(0)
   })
 })

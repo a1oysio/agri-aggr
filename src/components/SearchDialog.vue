@@ -210,8 +210,7 @@ export default {
           'chart',
           'monthly-returns',
           'seasonality',
-          'storage-analysis',
-          'strategy'
+          'storage-analysis'
         ].indexOf(this.$store.state.panes.panes[this.targetPaneId].type) !== -1
       )
     },

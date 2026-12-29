@@ -77,18 +77,6 @@
         </button>
         <button
           class="dropdown-item dropdown-item--space-between"
-          @click="addPane('strategy')"
-        >
-          <div>
-            <div>Strategia</div>
-            <div class="dropdown-item__subtitle">
-              Backtest di vendita con take profit e stop loss, per campagna
-            </div>
-          </div>
-          <i class="icon-plus" />
-        </button>
-        <button
-          class="dropdown-item dropdown-item--space-between"
           @click="addPane('market-map')"
         >
           <div>

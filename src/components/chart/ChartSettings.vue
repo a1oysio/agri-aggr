@@ -218,8 +218,6 @@
         </label>
       </div>
     </div>
-    <div class="divider" />
-    <AlertsSettings />
   </div>
 </template>
 
@@ -230,11 +228,9 @@ import Slider from '@/components/framework/picker/Slider.vue'
 import ToggableGroup from '@/components/framework/ToggableGroup.vue'
 import DropdownButton from '@/components/framework/DropdownButton.vue'
 import ColorPickerControl from '@/components/framework/picker/ColorPickerControl.vue'
-import AlertsSettings from '@/components/alerts/AlertsSettings.vue'
 
 @Component({
   components: {
-    AlertsSettings,
     Slider,
     ToggableGroup,
     DropdownButton,

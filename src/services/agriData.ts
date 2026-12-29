@@ -1,6 +1,6 @@
 /**
- * In-browser reader of the Datini dataset
- * (https://github.com/a1oysio/datini), replacing aggr-server.
+ * In-browser reader of the SPAI dataset
+ * (https://github.com/a1oysio/spai), replacing aggr-server.
  *
  * Port of aggr-server src/agri/dataset.js, src/storage/agri.js and
  * src/agri/routes.js: every function returns the same JSON the matching
@@ -243,7 +243,7 @@ export function buildBars(
 /**
  * Energy datasets (verona-energia) have no low/high but a net price, a price
  * with excise and a consumer price: one series each (code-suffix, low = high),
- * as the Datini site does (pipeline/energia.py for_site)
+ * as the SPAI site does (pipeline/energia.py for_site)
  */
 const ENERGY_SERIES = [
   ['netto', 'price', 'prezzo netto'],
@@ -803,7 +803,7 @@ export function getAgriBorse() {
   )
 }
 
-/** every Datini dataset: ids are the folders with _ instead of - */
+/** every SPAI dataset: ids are the folders with _ instead of - */
 export const AGRI_BORSE = [
   'verona',
   'bologna',
@@ -814,7 +814,7 @@ export const AGRI_BORSE = [
 ]
 
 export const DEFAULT_AGRI_DATA_URL =
-  'https://raw.githubusercontent.com/a1oysio/datini/main/dataset/'
+  'https://raw.githubusercontent.com/a1oysio/spai/main/dataset/'
 
 let current: AgriDataset | null = null
 

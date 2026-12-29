@@ -12,7 +12,7 @@ import {
 import { ModulesState } from '.'
 
 /**
- * Shared agricultural data read in the browser from the Datini CSV
+ * Shared agricultural data read in the browser from the SPAI CSV
  * (services/agriData.ts, same JSON as the old aggr-server /agri/* endpoints).
  * Not persisted in the workspace.
  */

@@ -32,7 +32,10 @@
                 column.className,
                 sortBy === column.id && (sortDesc ? '-desc' : '-asc')
               ]"
-              @click="$store.commit(paneId + '/SET_SORT', column.id)"
+              @click="
+                column.id !== 'unit' &&
+                  $store.commit(paneId + '/SET_SORT', column.id)
+              "
             >
               {{ column.label }}
             </th>
@@ -62,8 +65,22 @@
               </small>
             </td>
             <td class="-number">{{ row.priceText }}</td>
+            <td v-if="optional.unit">
+              <span class="text-muted">{{ row.unit }}</span>
+            </td>
             <td class="-number" :class="row.direction">{{ row.absText }}</td>
             <td class="-number" :class="row.direction">{{ row.pctText }}</td>
+            <td
+              v-for="lag of row.lags"
+              :key="lag.id"
+              class="-number"
+              :class="lag.direction"
+              :title="lag.title"
+              v-tippy
+            >
+              {{ lag.text }}
+            </td>
+            <td v-if="optional.date" class="-number">{{ row.dateText }}</td>
             <td class="pane-watchlist__remove">
               <button
                 class="btn -text -small"
@@ -88,7 +105,10 @@ import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '../panes/PaneHeader.vue'
 import {
   ChangeBand,
+  LagChange,
   QuoteChange,
+  RawPoint,
+  computeLagChanges,
   computeQuoteChange,
   pickBand
 } from '@/utils/agriAnalysis'
@@ -97,6 +117,9 @@ import { AgriLatest } from '@/store/agri'
 
 // a product whose last quotation is older than this is shown dimmed
 const STALE_DAYS = 21
+
+// optional columns: weeks compared
+const LAGS = { w4: 4, w52: 52 }
 
 const PRICE_FIELD_LABELS = {
   mid: 'punto medio (min+max)/2, calcolato',
@@ -146,6 +169,15 @@ interface WatchlistRow {
   absText: string
   pctText: string
   title: string
+  unit: string
+  dateText: string
+  lags: {
+    id: string
+    pct: number | null
+    direction: string
+    text: string
+    title: string
+  }[]
   band: ChangeBand | null
   bandColor: string
 }
@@ -156,17 +188,32 @@ interface WatchlistRow {
 })
 export default class Watchlist extends Mixins(PaneMixin) {
   latest: AgriLatest = {}
+  recent: { [market: string]: RawPoint[] } = {}
   error: string = null
-
-  columns = [
-    { id: 'name', label: 'Prodotto', className: '' },
-    { id: 'price', label: 'Ultimo', className: '-number' },
-    { id: 'abs', label: 'Var.', className: '-number' },
-    { id: 'pct', label: 'Var. %', className: '-number' }
-  ]
 
   $refs!: {
     paneHeader: PaneHeader
+  }
+
+  get optional() {
+    return this.$store.state[this.paneId].columns
+  }
+
+  get columns() {
+    return [
+      { id: 'name', label: 'Prodotto', className: '' },
+      { id: 'price', label: 'Ultimo', className: '-number' },
+      { id: 'unit', label: 'Unità', className: '' },
+      { id: 'abs', label: 'Var.', className: '-number' },
+      { id: 'pct', label: 'Var. %', className: '-number' },
+      { id: 'w4', label: '4 sett. %', className: '-number' },
+      { id: 'w52', label: '52 sett. %', className: '-number' },
+      { id: 'date', label: 'Data', className: '-number' }
+    ].filter(column => this.optional[column.id] !== false)
+  }
+
+  get lagIds(): string[] {
+    return Object.keys(LAGS).filter(id => this.optional[id])
   }
 
   get markets(): string[] {
@@ -234,6 +281,9 @@ export default class Watchlist extends Mixins(PaneMixin) {
         absText: '',
         pctText: '',
         title: '',
+        unit: product ? product.unit : '',
+        dateText: change ? formatDate(change.last.date) : '',
+        lags: this.lagCells(market),
         band: null,
         bandColor: ''
       }
@@ -276,6 +326,16 @@ export default class Watchlist extends Mixins(PaneMixin) {
         return null
       }
 
+      if (this.sortBy === 'date') {
+        return row.change.last.date
+      }
+
+      const lag = row.lags.find(({ id }) => id === this.sortBy)
+
+      if (lag) {
+        return lag.pct
+      }
+
       return this.sortBy === 'price'
         ? row.change.last.value
         : this.sortBy === 'abs'
@@ -298,6 +358,35 @@ export default class Watchlist extends Mixins(PaneMixin) {
           : (va as number) - (vb as number)
 
       return this.sortDesc ? -cmp : cmp
+    })
+  }
+
+  lagCells(market: string): WatchlistRow['lags'] {
+    const ids = this.lagIds
+    const data =
+      ids.length && this.recent[market]
+        ? computeLagChanges(
+            this.recent[market],
+            this.priceField,
+            ids.map(id => LAGS[id])
+          )
+        : null
+
+    return ids.map((id, index) => {
+      const change: LagChange = data ? data.changes[index] : null
+      const pct = change ? change.pct : null
+
+      return {
+        id,
+        pct,
+        direction: pct > 0 ? '-up' : pct < 0 ? '-down' : '',
+        text: pct === null ? '' : pctFormat.format(pct) + '%',
+        title: !change
+          ? ''
+          : change.reference
+            ? `Da ${formatDate(change.reference.date)}: ${priceFormat.format(change.reference.value)}`
+            : `Settimana del ${formatDate(change.weekOf)} non quotata: nessun confronto`
+      }
     })
   }
 
@@ -343,14 +432,22 @@ export default class Watchlist extends Mixins(PaneMixin) {
 
     if (!markets.length) {
       this.latest = {}
+      this.recent = {}
       return
     }
 
     try {
-      const latest = await this.$store.dispatch('agri/fetchLatest', markets)
+      const [latest, recent] = await Promise.all([
+        this.$store.dispatch('agri/fetchLatest', markets),
+        this.$store.dispatch('agri/fetchRecent', {
+          markets,
+          weeks: LAGS.w52 + 1
+        })
+      ])
 
       if (markets.join() === this.markets.join()) {
         this.latest = latest
+        this.recent = Object.freeze(recent)
       }
     } catch (error) {
       this.error = `Quotazioni non disponibili (${error.message})`

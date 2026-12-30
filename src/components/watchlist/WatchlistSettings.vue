@@ -44,6 +44,27 @@
       </label>
     </div>
     <div class="form-group mt16">
+      <label>Altre colonne</label>
+      <label
+        v-for="(label, column) of optionalColumns"
+        :key="column"
+        class="checkbox-control mb8"
+      >
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="$store.state[paneId].columns[column]"
+          @change="$store.commit(paneId + '/TOGGLE_COLUMN', column)"
+        />
+        <div></div>
+        <span>{{ label }}</span>
+      </label>
+      <p class="text-muted mt4 mb0">
+        4 e 52 settimane: confronto con la stessa settimana ISO di allora. Se
+        non era quotata la cella è vuota.
+      </p>
+    </div>
+    <div class="form-group mt16">
       <label class="checkbox-control">
         <input
           type="checkbox"
@@ -162,6 +183,13 @@ export default class WatchlistSettings extends Vue {
 
   get showBorsa() {
     return this.$store.state[this.paneId].showBorsa
+  }
+
+  optionalColumns = {
+    unit: 'Unità di misura',
+    w4: 'Variazione % a 4 settimane',
+    w52: 'Variazione % a 52 settimane',
+    date: 'Data dell’ultima quotazione'
   }
 
   effects = {

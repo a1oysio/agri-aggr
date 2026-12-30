@@ -3,7 +3,17 @@ import { ModulesState } from '..'
 import { ChangeBand, PriceField } from '@/utils/agriAnalysis'
 import { randomString } from '@/utils/helpers'
 
-export type WatchlistSortBy = 'order' | 'name' | 'price' | 'abs' | 'pct'
+export type WatchlistSortBy =
+  | 'order'
+  | 'name'
+  | 'price'
+  | 'abs'
+  | 'pct'
+  | 'w4'
+  | 'w52'
+  | 'date'
+
+export type WatchlistColumn = 'unit' | 'w4' | 'w52' | 'date'
 
 export interface WatchlistPaneState {
   _id?: string
@@ -15,6 +25,8 @@ export interface WatchlistPaneState {
   showCategory: boolean
   // show the borsa (VR / BO) before the product name
   showBorsa: boolean
+  // optional columns
+  columns: { [column in WatchlistColumn]: boolean }
   // row background by band of |change %| (like aggr liquidation thresholds)
   animateRows: boolean
   bands: ChangeBand[]
@@ -28,6 +40,7 @@ const state = {
   sortDesc: false,
   showCategory: true,
   showBorsa: true,
+  columns: { unit: false, w4: false, w52: false, date: false },
   animateRows: true,
   bands: [
     {
@@ -90,6 +103,14 @@ const mutations = {
   },
   TOGGLE_SHOW_BORSA(state) {
     state.showBorsa = !state.showBorsa
+  },
+  TOGGLE_COLUMN(state, column: WatchlistColumn) {
+    state.columns = { ...state.columns, [column]: !state.columns[column] }
+
+    if (!state.columns[column] && state.sortBy === column) {
+      state.sortBy = 'order'
+      state.sortDesc = false
+    }
   },
   TOGGLE_ANIMATE_ROWS(state) {
     state.animateRows = !state.animateRows

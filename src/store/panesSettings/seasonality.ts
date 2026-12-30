@@ -18,6 +18,11 @@ export interface SeasonalityPaneState {
   band: SeasonalBand
   // one thin line per past season
   showPastSeasons: boolean
+  // past seasons turned off in the legend, by starting year (display only:
+  // they stay in the statistics)
+  hiddenSeasons: { [year: number]: boolean }
+  // colors chosen by the user, by starting year
+  seasonColors: { [year: number]: string }
 }
 
 const getters = {} as GetterTree<SeasonalityPaneState, ModulesState>
@@ -28,7 +33,9 @@ const state = {
   indexed: false,
   historySeasons: 0,
   band: 'minmax',
-  showPastSeasons: true
+  showPastSeasons: true,
+  hiddenSeasons: {},
+  seasonColors: {}
 } as SeasonalityPaneState
 
 const actions = {
@@ -55,6 +62,24 @@ const mutations = {
   },
   TOGGLE_PAST_SEASONS(state) {
     state.showPastSeasons = !state.showPastSeasons
+  },
+  TOGGLE_SEASON(state, year: number) {
+    state.hiddenSeasons = {
+      ...state.hiddenSeasons,
+      [year]: !state.hiddenSeasons[year]
+    }
+  },
+  SET_HIDDEN_SEASONS(state, years: number[]) {
+    state.hiddenSeasons = years.reduce(
+      (hidden, year) => ({ ...hidden, [year]: true }),
+      {}
+    )
+  },
+  SET_SEASON_COLOR(state, { year, color }: { year: number; color: string }) {
+    state.seasonColors = { ...state.seasonColors, [year]: color }
+  },
+  RESET_SEASON_COLORS(state) {
+    state.seasonColors = {}
   }
 } as MutationTree<SeasonalityPaneState>
 

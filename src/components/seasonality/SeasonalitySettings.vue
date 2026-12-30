@@ -90,17 +90,48 @@
         <div></div>
         <span>Mostra una linea per ogni stagione passata</span>
       </label>
+      <p class="text-muted mt4 mb0">
+        Dalla legenda del grafico si accendono e si spengono i singoli anni. Un
+        anno spento resta nel calcolo di mediana e banda.
+      </p>
+    </div>
+    <div v-if="years.length" class="form-group mt16">
+      <label>Colore di ogni stagione passata</label>
+      <div class="seasonality-colors">
+        <div v-for="year of years" :key="year" class="seasonality-colors__item">
+          <color-picker-control
+            :value="colorOf(year)"
+            @input="
+              $store.commit(paneId + '/SET_SEASON_COLOR', {
+                year,
+                color: $event
+              })
+            "
+          ></color-picker-control>
+          <span>{{ labelOf(year) }}</span>
+        </div>
+      </div>
+      <button
+        v-if="Object.keys(settings.seasonColors).length"
+        type="button"
+        class="btn -text -small mt8"
+        @click="$store.commit(paneId + '/RESET_SEASON_COLORS')"
+      >
+        Ripristina i colori
+      </button>
     </div>
   </div>
 </template>
 
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator'
-import { MONTH_START_WEEKS } from '@/utils/agriAnalysis'
-import { MONTHS_FULL, SEASONAL_MIN_SEASONS } from './constants'
+import { MONTH_START_WEEKS, isoWeekOf, seasonLabel } from '@/utils/agriAnalysis'
+import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
+import { MONTHS_FULL, SEASONAL_MIN_SEASONS, getSeasonColor } from './constants'
 
 @Component({
   name: 'SeasonalitySettings',
+  components: { ColorPickerControl },
   props: {
     paneId: {
       type: String,
@@ -117,5 +148,54 @@ export default class SeasonalitySettings extends Vue {
   get settings() {
     return this.$store.state[this.paneId]
   }
+
+  // past seasons of the product shown, most recent first
+  get years(): number[] {
+    const products = this.$store.state.agri.products
+    const market = this.$store.state.panes.panes[this.paneId].markets.find(
+      m => products[m]
+    )
+
+    if (!market) {
+      return []
+    }
+
+    const startWeek = MONTH_START_WEEKS[this.settings.startMonth]
+    const [first, last] = [products[market].first, products[market].last].map(
+      date => {
+        const { year, week } = isoWeekOf(date)
+        return week >= startWeek ? year : year - 1
+      }
+    )
+    const years = []
+
+    for (let year = last - 1; year >= first; year--) {
+      years.push(year)
+    }
+
+    return years
+  }
+
+  labelOf(year: number) {
+    return seasonLabel(year, this.settings.startMonth > 0)
+  }
+
+  colorOf(year: number) {
+    return getSeasonColor(year, this.settings.seasonColors)
+  }
 }
 </script>
+
+<style lang="scss" scoped>
+.seasonality-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+</style>

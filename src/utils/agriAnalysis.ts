@@ -235,6 +235,13 @@ export function isoWeekOf(date: string): { year: number; week: number } {
  */
 export const MONTH_START_WEEKS = [1, 5, 9, 14, 18, 22, 27, 31, 36, 40, 44, 48]
 
+/** "2025", or "2025/26" for a season across two calendar years */
+export function seasonLabel(year: number, acrossYears: boolean) {
+  return acrossYears
+    ? `${year}/${((year + 1) % 100).toString().padStart(2, '0')}`
+    : year.toString()
+}
+
 export interface SeasonPoint {
   week: number // ISO week
   date: string // publication date
@@ -344,10 +351,7 @@ export function computeSeasonality(
     if (!byYear[year]) {
       byYear[year] = {
         year,
-        label:
-          startWeek === 1
-            ? year.toString()
-            : `${year}/${((year + 1) % 100).toString().padStart(2, '0')}`,
+        label: seasonLabel(year, startWeek !== 1),
         points: {},
         n: 0,
         base: null

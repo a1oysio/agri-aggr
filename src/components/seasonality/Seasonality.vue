@@ -55,7 +55,27 @@
       Nessuna rilevazione quotata per {{ market }}.
     </div>
     <template v-else>
-      <div class="pane-seasonality__summary" v-html="summary"></div>
+      <div class="pane-seasonality__bar">
+        <label>
+          Inizio campagna
+          <select
+            class="form-control"
+            :value="settings.startMonth"
+            @change="
+              $store.commit(paneId + '/SET_START_MONTH', +$event.target.value)
+            "
+          >
+            <option
+              v-for="(label, index) of months"
+              :key="index"
+              :value="index"
+            >
+              {{ label }}
+            </option>
+          </select>
+        </label>
+        <div class="pane-seasonality__summary" v-html="summary"></div>
+      </div>
       <div ref="plot" class="pane-seasonality__plot">
         <svg
           v-if="width && height"
@@ -123,6 +143,7 @@
               :key="line.label"
               class="pane-seasonality__past"
               :class="hoverSeason === line.label && '-hover'"
+              :style="{ color: line.color }"
             >
               <path v-for="(d, index) of line.paths" :key="index" :d="d" />
               <circle
@@ -176,7 +197,13 @@
               :key="row.label"
               :class="row.last && '-last'"
             >
-              <td>{{ row.label }}</td>
+              <td>
+                <i
+                  class="pane-seasonality__swatch"
+                  :style="{ backgroundColor: row.color }"
+                ></i
+                >{{ row.label }}
+              </td>
               <td class="text-right">
                 {{ row.point ? formatValue(row.point.value) : '—' }}
               </td>
@@ -191,14 +218,48 @@
         <span class="-last">— {{ seasonality.last.label }}</span>
         <span class="-median">- - mediana</span>
         <span class="-band">▮ {{ bandLabel }}</span>
-        <span
-          v-for="season of seasonality.history"
-          :key="season.label"
-          class="-past"
-          @mouseenter="hoverSeason = season.label"
-          @mouseleave="hoverSeason = null"
-          >{{ season.label }}</span
-        >
+        <template v-if="settings.showPastSeasons">
+          <button
+            v-for="season of seasonality.history"
+            :key="season.label"
+            type="button"
+            class="-past"
+            :class="settings.hiddenSeasons[season.year] && '-off'"
+            :aria-pressed="
+              settings.hiddenSeasons[season.year] ? 'false' : 'true'
+            "
+            @click="$store.commit(paneId + '/TOGGLE_SEASON', season.year)"
+            @mouseenter="hoverSeason = season.label"
+            @mouseleave="hoverSeason = null"
+            @focus="hoverSeason = season.label"
+            @blur="hoverSeason = null"
+          >
+            <i
+              class="pane-seasonality__swatch"
+              :style="{ backgroundColor: colorOf(season) }"
+            ></i
+            >{{ season.label }}
+          </button>
+          <button
+            type="button"
+            class="-all"
+            @click="$store.commit(paneId + '/SET_HIDDEN_SEASONS', [])"
+          >
+            Tutte
+          </button>
+          <button
+            type="button"
+            class="-all"
+            @click="
+              $store.commit(
+                paneId + '/SET_HIDDEN_SEASONS',
+                seasonality.history.map(season => season.year)
+              )
+            "
+          >
+            Nessuna
+          </button>
+        </template>
       </div>
     </template>
   </div>
@@ -218,7 +279,12 @@ import {
   isoWeekOf
 } from '@/utils/agriAnalysis'
 import { isAgriMarket } from '@/services/productsService'
-import { MONTHS, SEASONAL_MIN_SEASONS } from './constants'
+import {
+  MONTHS,
+  MONTHS_FULL,
+  SEASONAL_MIN_SEASONS,
+  getSeasonColor
+} from './constants'
 import { niceStep } from '@/utils/svgPlot'
 
 const PRICE_FIELD_LABELS = {
@@ -271,6 +337,7 @@ export default class Seasonality extends Mixins(PaneMixin) {
   hoverSeason: string = null
   padding = { top: 16, right: 8, bottom: 18, left: 48 }
   formatDate = formatDate
+  months = MONTHS_FULL
 
   private _resizeObserver: ResizeObserver
 
@@ -333,12 +400,28 @@ export default class Seasonality extends Mixins(PaneMixin) {
       'per settimana ISO della data di rilevazione. ' +
       'Mediana e banda sono calcolate sulle stagioni passate (l’ultima esclusa), ' +
       `solo nelle settimane quotate in almeno ${SEASONAL_MIN_SEASONS} stagioni. ` +
+      'Gli anni spenti nella legenda restano nel calcolo. ' +
       'Le settimane non quotate restano vuote: nessun riempimento. ' +
       'La settimana 53 esiste solo in alcuni anni: dove manca, la linea passa dalla 52 alla 1.' +
       (this.settings.indexed
         ? ' Indice = prezzo / prima quotazione della stagione × 100 (calcolato).'
         : '')
     )
+  }
+
+  /** past seasons drawn: turned on in the legend */
+  get visibleHistory(): Season[] {
+    return this.settings.showPastSeasons
+      ? this.seasonality.history.filter(
+          season => !this.settings.hiddenSeasons[season.year]
+        )
+      : []
+  }
+
+  colorOf(season: Season) {
+    return season === this.seasonality.last
+      ? 'var(--theme-buy-base)'
+      : getSeasonColor(season.year, this.settings.seasonColors)
   }
 
   // x axis: index in seasonal order (0..52)
@@ -355,7 +438,7 @@ export default class Seasonality extends Mixins(PaneMixin) {
       return [0, 1]
     }
 
-    const seasons = this.settings.showPastSeasons ? data.seasons : [data.last]
+    const seasons = [data.last, ...this.visibleHistory]
 
     for (const season of seasons) {
       for (const week in season.points) {
@@ -367,7 +450,10 @@ export default class Seasonality extends Mixins(PaneMixin) {
 
     for (const week in data.stats) {
       if (data.stats[week].n >= SEASONAL_MIN_SEASONS) {
-        values.push(data.stats[week].min, data.stats[week].max)
+        values.push(
+          this.statsValue(+week, 'band-low'),
+          this.statsValue(+week, 'band-high')
+        )
       }
     }
 
@@ -525,12 +611,15 @@ export default class Seasonality extends Mixins(PaneMixin) {
     return this.seasonLine(this.seasonality.last)
   }
 
-  get pastLines(): Line[] {
+  get pastLines(): (Line & { color: string })[] {
     if (!this.seasonality || !this.width) {
       return []
     }
 
-    return this.seasonality.history.map(season => this.seasonLine(season))
+    return this.visibleHistory.map(season => ({
+      ...this.seasonLine(season),
+      color: this.colorOf(season)
+    }))
   }
 
   get medianPaths() {
@@ -615,12 +704,12 @@ export default class Seasonality extends Mixins(PaneMixin) {
 
     const week = this.seasonality.order[this.hoverIndex]
     const stats = this.seasonality.stats[week]
-    const rows = this.seasonality.seasons
-      .filter((season, index) => index === 0 || this.settings.showPastSeasons)
+    const rows = [this.seasonality.last, ...this.visibleHistory]
       .filter(season => week !== 53 || hasWeek53(season.year))
-      .map((season, index) => ({
+      .map(season => ({
         label: season.label,
-        last: index === 0,
+        last: season === this.seasonality.last,
+        color: this.colorOf(season),
         point: (season.points[week] || null) as SeasonPoint,
         note: this.missingNote(season, this.hoverIndex)
       }))
@@ -777,8 +866,33 @@ export default class Seasonality extends Mixins(PaneMixin) {
     }
   }
 
-  &__summary {
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
     padding: 0.25rem 0.5rem;
+
+    label {
+      color: var(--theme-color-o75);
+      white-space: nowrap;
+    }
+
+    select {
+      padding: 0.1rem 0.25rem;
+      font-size: 11px;
+    }
+  }
+
+  &__swatch {
+    display: inline-block;
+    width: 0.65em;
+    height: 0.65em;
+    margin-right: 0.35em;
+    border-radius: 2px;
+  }
+
+  &__summary {
     color: var(--theme-color-o75);
 
     ::v-deep .-warning {
@@ -828,23 +942,16 @@ export default class Seasonality extends Mixins(PaneMixin) {
   &__past {
     path {
       fill: none;
-      stroke: var(--theme-color-o20);
-      stroke-width: 1;
+      stroke: currentColor;
+      stroke-width: 1.25;
     }
 
     circle {
-      fill: var(--theme-color-o20);
+      fill: currentColor;
     }
 
-    &.-hover {
-      path {
-        stroke: var(--theme-color-base);
-        stroke-width: 1.5;
-      }
-
-      circle {
-        fill: var(--theme-color-base);
-      }
+    &.-hover path {
+      stroke-width: 3;
     }
   }
 
@@ -914,11 +1021,26 @@ export default class Seasonality extends Mixins(PaneMixin) {
       color: var(--theme-color-o75);
     }
 
-    .-past {
-      cursor: default;
+    button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--theme-color-o75);
+      font: inherit;
+      cursor: pointer;
 
-      &:hover {
+      &:hover,
+      &:focus-visible {
         color: var(--theme-color-base);
+      }
+
+      &.-off {
+        opacity: 0.45;
+        text-decoration: line-through;
+      }
+
+      &.-all {
+        text-decoration: underline;
       }
     }
   }

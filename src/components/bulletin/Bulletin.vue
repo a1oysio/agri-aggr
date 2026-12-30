@@ -21,6 +21,18 @@
           {{ item.label }}
         </option>
       </select>
+      <select
+        v-if="groups.length > 1"
+        class="form-control pane-bulletin__group"
+        aria-label="Comparto"
+        :value="group"
+        @change="$store.commit(paneId + '/SET_GROUP', $event.target.value)"
+      >
+        <option value="">Tutti i comparti</option>
+        <option v-for="item of groups" :key="item" :value="item">
+          {{ item }}
+        </option>
+      </select>
       <button
         type="button"
         class="btn -text -small"
@@ -73,11 +85,11 @@
       Caricamento…
     </div>
     <div v-else-if="summary" class="pane-bulletin__body hide-scrollbar">
-      <div v-if="summary.identical" class="pane-bulletin__warning">
-        Tutte le {{ summary.unchanged.length }} quotazioni presenti in entrambi
-        i bollettini hanno minimo e massimo identici al precedente. Potrebbe
-        essere un bollettino provvisorio che la borsa ripubblicherà corretto:
-        ricontrolla dopo il prossimo aggiornamento dei dati.
+      <div v-if="fullSummary.identical" class="pane-bulletin__warning">
+        Tutte le {{ fullSummary.unchanged.length }} quotazioni presenti in
+        entrambi i bollettini hanno minimo e massimo identici al precedente.
+        Potrebbe essere un bollettino provvisorio che la borsa ripubblicherà
+        corretto: ricontrolla dopo il prossimo aggiornamento dei dati.
       </div>
 
       <div class="pane-bulletin__counts">
@@ -97,6 +109,10 @@
             >{{ list.rows.length }}
             <template v-if="limit && list.rows.length > limit"
               >· primi {{ limit }}</template
+            >
+            <template v-if="list.hidden"
+              >· {{ list.hidden }} sotto {{ settings.minPct }}%
+              nascosti</template
             ></small
           >
         </h3>
@@ -329,10 +345,40 @@ export default class Bulletin extends Mixins(PaneMixin) {
     return !!this.bulletin && !this.bulletin.next_week
   }
 
-  get summary(): BulletinSummary {
+  // first level of the category of the products in this bulletin
+  get groups(): string[] {
+    const products = this.bulletin ? this.bulletin.products : []
+
+    return Array.from(new Set(products.map(p => this.groupOf(p.market))))
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, 'it'))
+  }
+
+  get group(): string {
+    return this.groups.indexOf(this.settings.group) !== -1
+      ? this.settings.group
+      : ''
+  }
+
+  get products(): BulletinProduct[] {
+    return this.group
+      ? this.bulletin.products.filter(
+          p => this.groupOf(p.market) === this.group
+        )
+      : this.bulletin.products
+  }
+
+  // whole bulletin: "identical" makes sense only on all the products
+  get fullSummary(): BulletinSummary {
     return this.bulletin
       ? summarizeBulletin(this.bulletin.products, this.settings.priceField)
       : null
+  }
+
+  get summary(): BulletinSummary {
+    return this.bulletin && this.group
+      ? summarizeBulletin(this.products, this.settings.priceField)
+      : this.fullSummary
   }
 
   get rises(): BulletinChange[] {
@@ -345,13 +391,19 @@ export default class Bulletin extends Mixins(PaneMixin) {
 
   get changeLists() {
     return [
-      { title: 'Rialzi', rows: this.rises },
-      { title: 'Ribassi', rows: this.falls }
-    ]
+      { title: 'Rialzi', all: this.rises },
+      { title: 'Ribassi', all: this.falls }
+    ].map(({ title, all }) => {
+      const rows = all.filter(
+        row => row.pct === null || Math.abs(row.pct) >= this.settings.minPct
+      )
+
+      return { title, rows, hidden: all.length - rows.length }
+    })
   }
 
   get quotedCount() {
-    return this.bulletin.products.filter(p => p.current).length
+    return this.products.filter(p => p.current).length
   }
 
   // revisions published with the latest bulletin (same issue number)
@@ -360,7 +412,11 @@ export default class Bulletin extends Mixins(PaneMixin) {
       return null
     }
 
-    return this.allRevisions.filter(r => r.issue === this.issue)
+    return this.allRevisions.filter(
+      r =>
+        r.issue === this.issue &&
+        (!this.group || this.groupOf(r.market) === this.group)
+    )
   }
 
   get methodNote() {
@@ -381,6 +437,11 @@ export default class Bulletin extends Mixins(PaneMixin) {
   productName(market: string) {
     const product = this.$store.state.agri.products[market]
     return product ? product.name : market
+  }
+
+  groupOf(market: string): string {
+    const product = this.$store.state.agri.products[market]
+    return product ? product.group : ''
   }
 
   categoryOf(market: string) {
@@ -509,6 +570,10 @@ export default class Bulletin extends Mixins(PaneMixin) {
       padding: 0.1rem 0.25rem;
       font-size: 11px;
     }
+  }
+
+  &__group {
+    max-width: 16rem;
   }
 
   &__title {

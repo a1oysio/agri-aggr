@@ -27,6 +27,20 @@
         <option :value="0">Tutte</option>
       </select>
     </div>
+    <div class="form-group mt16">
+      <label>Nascondi rialzi e ribassi sotto (± %)</label>
+      <input
+        type="number"
+        min="0"
+        step="0.5"
+        class="form-control w-100"
+        :value="settings.minPct"
+        @change="$store.commit(paneId + '/SET_MIN_PCT', $event.target.value)"
+      />
+      <p class="text-muted mt4 mb0">
+        0 = mostra tutto. Il numero di righe nascoste è sempre indicato.
+      </p>
+    </div>
   </div>
 </template>
 

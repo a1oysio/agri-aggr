@@ -14,6 +14,7 @@ import {
   observationValue,
   quantile
 } from '@/utils/agriAnalysis'
+import { colorCap } from '@/utils/heatColors'
 
 describe('observationValue', () => {
   test('midpoint, low, high and one-sided rows', () => {
@@ -37,37 +38,150 @@ describe('computeMonthlyReturns', () => {
     ['2024-12-16', 235, 237]
   ]
 
-  const result = computeMonthlyReturns(points)
+  const rowOf = (result, year: number) => result.rows.find(r => r.year === year)
 
-  test('first to last quoted observation of the month', () => {
-    const jan = result.cells[2025][1]
+  test('firstLast: first to last quoted observation of the month', () => {
+    const result = computeMonthlyReturns(points, { method: 'firstLast' })
+    const jan = rowOf(result, 2025).cells[1]
 
-    expect(jan.first).toEqual({ date: '2025-01-06', value: 241 })
+    expect(jan.base).toEqual({ date: '2025-01-06', value: 241 })
     expect(jan.last).toEqual({ date: '2025-01-27', value: 255 })
     expect(jan.n).toBe(3)
     expect(jan.pct).toBeCloseTo((255 / 241 - 1) * 100, 10)
+    // single observation in february, unsorted input in december
+    expect(rowOf(result, 2025).cells[2].pct).toBe(null)
+    expect(rowOf(result, 2024).cells[12].pct).toBeCloseTo(
+      (231 / 236 - 1) * 100,
+      10
+    )
+    expect(rowOf(result, 2025).cells[3]).toBeUndefined()
+    expect(result.rows.map(r => r.year)).toEqual([2025, 2024])
   })
 
-  test('month with a single observation has no change', () => {
-    expect(result.cells[2025][2].n).toBe(1)
-    expect(result.cells[2025][2].pct).toBe(null)
+  test('monthEnd: last observation vs the last of the previous month', () => {
+    const result = computeMonthlyReturns(points)
+
+    expect(rowOf(result, 2025).cells[1].base).toEqual({
+      date: '2024-12-30',
+      value: 231
+    })
+    expect(rowOf(result, 2025).cells[1].pct).toBeCloseTo(
+      (255 / 231 - 1) * 100,
+      10
+    )
+    expect(rowOf(result, 2025).cells[2].pct).toBeCloseTo(
+      (262 / 255 - 1) * 100,
+      10
+    )
+    expect(rowOf(result, 2024).cells[12].pct).toBe(null)
   })
 
-  test('unsorted input, negative change, missing months absent', () => {
-    expect(result.cells[2024][12].first.date).toBe('2024-12-16')
-    expect(result.cells[2024][12].pct).toBeCloseTo((231 / 236 - 1) * 100, 10)
-    expect(result.cells[2025][3]).toBeUndefined()
+  test('average: mean vs mean of the previous month', () => {
+    const jan = rowOf(
+      computeMonthlyReturns(points, { method: 'average' }),
+      2025
+    ).cells[1]
+
+    expect(jan.mean).toBeCloseTo((241 + 249.5 + 255) / 3, 10)
+    expect(jan.pct).toBeCloseTo((jan.mean / 233.5 - 1) * 100, 10)
   })
 
-  test('years most recent first, max abs', () => {
-    expect(result.years).toEqual([2025, 2024])
-    expect(result.maxAbsPct).toBeCloseTo((255 / 241 - 1) * 100, 10)
+  test('previous month not quoted: no change, never an older month', () => {
+    const gap: RawPoint[] = [
+      ['2025-01-27', 100, 100],
+      ['2025-02-10', null, null],
+      ['2025-03-31', 120, 120]
+    ]
+
+    for (const method of ['monthEnd', 'average'] as const) {
+      const [row] = computeMonthlyReturns(gap, { method }).rows
+      expect(row.cells[2]).toBeUndefined()
+      expect(row.cells[3].pct).toBe(null)
+      expect(row.total).toBeCloseTo(20, 10)
+    }
+  })
+
+  test('rows by season: october to september', () => {
+    const result = computeMonthlyReturns(
+      [
+        ['2024-09-30', 90, 90],
+        ['2024-10-07', 100, 100],
+        ['2025-09-29', 130, 130],
+        ['2025-10-06', 110, 110]
+      ],
+      { startMonth: 9 }
+    )
+
+    expect(result.order).toEqual([10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(result.rows.map(r => r.label)).toEqual([
+      '2025/26',
+      '2024/25',
+      '2023/24'
+    ])
+    expect(result.rows[1].total).toBeCloseTo(30, 10)
+    // the first month of a season is compared with the season before
+    expect(result.rows[1].cells[10].base.date).toBe('2024-09-30')
   })
 
   test('low / high fields', () => {
-    const low = computeMonthlyReturns(points, 'low')
-    expect(low.cells[2025][1].first.value).toBe(240)
-    expect(low.cells[2025][1].last.value).toBe(255)
+    const jan = rowOf(
+      computeMonthlyReturns(points, { field: 'low', method: 'firstLast' }),
+      2025
+    ).cells[1]
+    expect(jan.first.value).toBe(240)
+    expect(jan.last.value).toBe(255)
+  })
+
+  describe('summary', () => {
+    // january / february of 4 years: february +10%, -10%, +20%, then +50%
+    const years: RawPoint[] = [
+      ['2022-01-31', 100, 100],
+      ['2022-02-28', 110, 110],
+      ['2023-01-30', 100, 100],
+      ['2023-02-27', 90, 90],
+      ['2024-01-29', 100, 100],
+      ['2024-02-26', 120, 120],
+      ['2025-01-27', 100, 100],
+      ['2025-02-10', 150, 150]
+    ]
+
+    test('month and row still open are shown but not counted', () => {
+      const result = computeMonthlyReturns(years, {
+        lastBulletin: '2025-02-10'
+      })
+
+      expect(result.rows[0].open).toBe(true)
+      expect(result.rows[0].cells[2]).toMatchObject({ open: true })
+      expect(result.rows[0].cells[2].pct).toBeCloseTo(50, 10)
+      expect(result.stats[2]).toMatchObject({ n: 3, up: 2 })
+      expect(result.stats[2].mean).toBeCloseTo(20 / 3, 10)
+      expect(result.stats[2].median).toBeCloseTo(10, 10)
+      expect(result.totalStats.n).toBe(3)
+      expect(result.stats[1]).toBe(null)
+    })
+
+    test('month closed when the next bulletin falls in the next one', () => {
+      const result = computeMonthlyReturns(years, {
+        lastBulletin: '2025-02-24'
+      })
+
+      expect(result.rows[0].cells[2].open).toBe(false)
+      expect(result.rows[0].open).toBe(true)
+      expect(result.stats[2].n).toBe(4)
+    })
+  })
+})
+
+describe('colorCap', () => {
+  test('percentile, max, manual', () => {
+    const values = [...Array.from({ length: 20 }, () => -2), null, 80]
+
+    expect(colorCap(values, 'max', 5)).toBe(80)
+    expect(colorCap(values, 'p95', 5)).toBe(2)
+    expect(colorCap(values, 'manual', 5)).toBe(5)
+    expect(colorCap([], 'p95', 5)).toBe(0)
+    // almost everything unchanged: fall back to the max
+    expect(colorCap([...Array(40).fill(0), 3], 'p95', 5)).toBe(3)
   })
 })
 
@@ -87,7 +201,8 @@ describe.skipIf(!existsSync(REAL))('real data VERONA:4', () => {
         high === '' ? null : +high
       ])
 
-    const jan = computeMonthlyReturns(points).cells[2025][1]
+    const [row] = computeMonthlyReturns(points, { method: 'firstLast' }).rows
+    const jan = row.cells[1]
 
     // 2025-01-13 249/250, 2025-01-20 252/253, 2025-01-27 255/256
     expect(jan.first).toEqual({ date: '2025-01-13', value: 249.5 })

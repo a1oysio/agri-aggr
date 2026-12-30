@@ -13,19 +13,49 @@ export interface Observation {
   value: number
 }
 
+/**
+ * How a month is compared:
+ * - monthEnd: last observation vs the last one of the previous month
+ * - firstLast: last vs first observation of the same month
+ * - average: mean of the observations vs mean of the previous month
+ */
+export type MonthlyMethod = 'monthEnd' | 'firstLast' | 'average'
+
 export interface MonthlyReturnCell {
-  year: number
   month: number // 1..12
+  date: string // YYYY-MM
   first: Observation
   last: Observation
   n: number // quoted observations in the month
-  pct: number | null // null when n < 2 (nothing to compare)
+  mean: number
+  value: number // price compared (last or mean)
+  base: Observation | null // compared with (date = YYYY-MM for average)
+  pct: number | null // null when there is nothing to compare
+  open: boolean // more bulletins are expected in this month
+}
+
+export interface MonthlyReturnRow {
+  year: number // year in which the row starts
+  label: string // "2025" or "2025/26"
+  cells: { [month: number]: MonthlyReturnCell }
+  first: Observation
+  last: Observation
+  total: number | null // last vs first observation of the row
+  open: boolean // not finished yet
+}
+
+export interface MonthlyStats {
+  n: number // finished months (or rows) with a change
+  mean: number
+  median: number
+  up: number // how many of them rose
 }
 
 export interface MonthlyReturns {
-  years: number[] // most recent first
-  cells: { [year: number]: { [month: number]: MonthlyReturnCell } }
-  maxAbsPct: number
+  order: number[] // months from the start of the season
+  rows: MonthlyReturnRow[] // most recent first
+  stats: { [month: number]: MonthlyStats }
+  totalStats: MonthlyStats | null
 }
 
 /**
@@ -54,17 +84,41 @@ export function observationValue(
   return (l + h) / 2
 }
 
+function describeChanges(values: number[]): MonthlyStats | null {
+  if (!values.length) {
+    return null
+  }
+
+  return {
+    n: values.length,
+    mean: values.reduce((sum, value) => sum + value, 0) / values.length,
+    median: quantile(
+      values.slice().sort((a, b) => a - b),
+      0.5
+    ),
+    up: values.filter(value => value > 0).length
+  }
+}
+
 /**
- * % change between the first and the last quoted observation of each
- * calendar month (by publication date). No fill: unquoted weeks are skipped,
- * months with less than 2 quoted observations have pct = null.
+ * % change of each calendar month (by publication date), one row per season
+ * starting in `startMonth` (0 = january). No fill: unquoted weeks are skipped
+ * and a month is only compared with the calendar month just before, never with
+ * an older one.
+ * `lastBulletin`: date of the latest bulletin of the exchange. When the next
+ * weekly one falls in the same month (or row), that is still open and it does
+ * not enter the statistics.
  */
 export function computeMonthlyReturns(
   points: RawPoint[],
-  field: PriceField = 'mid'
+  {
+    field = 'mid' as PriceField,
+    method = 'monthEnd' as MonthlyMethod,
+    startMonth = 0,
+    lastBulletin = null as string | null
+  } = {}
 ): MonthlyReturns {
-  const cells: MonthlyReturns['cells'] = {}
-  let maxAbsPct = 0
+  const months: { [date: string]: Observation[] } = {}
 
   const sorted = points
     .slice()
@@ -77,47 +131,103 @@ export function computeMonthlyReturns(
       continue
     }
 
-    const year = +date.slice(0, 4)
-    const month = +date.slice(5, 7)
+    const key = date.slice(0, 7)
+    months[key] = months[key] || []
+    months[key].push({ date, value })
+  }
 
-    if (!cells[year]) {
-      cells[year] = {}
+  const mean = (observations: Observation[]) =>
+    observations.reduce((sum, o) => sum + o.value, 0) / observations.length
+  const rowYear = (date: string) =>
+    +date.slice(0, 4) - (+date.slice(5, 7) > startMonth ? 0 : 1)
+  const next = lastBulletin ? dateOfDay(dayNumber(lastBulletin) + 7) : ''
+  const openMonth =
+    lastBulletin && lastBulletin.slice(0, 7) === next.slice(0, 7)
+      ? next.slice(0, 7)
+      : null
+  const byYear: { [year: number]: MonthlyReturnRow } = {}
+
+  for (const date of Object.keys(months).sort()) {
+    const observations = months[date]
+    const first = observations[0]
+    const last = observations[observations.length - 1]
+    const year = rowYear(date)
+    const [y, month] = date.split('-').map(Number)
+    const previousDate = new Date(Date.UTC(y, month - 2, 1))
+      .toISOString()
+      .slice(0, 7)
+    const previous = months[previousDate]
+    const average = mean(observations)
+    let base: Observation = null
+
+    if (method === 'firstLast') {
+      base = observations.length > 1 ? first : null
+    } else if (previous) {
+      base =
+        method === 'average'
+          ? { date: previousDate, value: mean(previous) }
+          : previous[previous.length - 1]
     }
 
-    const cell = cells[year][month]
+    const value = method === 'average' ? average : last.value
 
-    if (!cell) {
-      cells[year][month] = {
+    if (!byYear[year]) {
+      byYear[year] = {
         year,
-        month,
-        first: { date, value },
-        last: { date, value },
-        n: 1,
-        pct: null
+        label: seasonLabel(year, startMonth > 0),
+        cells: {},
+        first,
+        last,
+        total: null,
+        open: !!lastBulletin && rowYear(next) === year
       }
-    } else {
-      cell.last = { date, value }
-      cell.n++
+    }
+
+    byYear[year].last = last
+    byYear[year].cells[month] = {
+      month,
+      date,
+      first,
+      last,
+      n: observations.length,
+      mean: average,
+      value,
+      base,
+      pct: base && base.value !== 0 ? (value / base.value - 1) * 100 : null,
+      open: date === openMonth
     }
   }
 
-  for (const year in cells) {
-    for (const month in cells[year]) {
-      const cell = cells[year][month]
+  const rows = Object.values(byYear).sort((a, b) => b.year - a.year)
 
-      if (cell.n >= 2 && cell.first.value !== 0) {
-        cell.pct = (cell.last.value / cell.first.value - 1) * 100
-        maxAbsPct = Math.max(maxAbsPct, Math.abs(cell.pct))
-      }
+  for (const row of rows) {
+    if (row.first.date !== row.last.date && row.first.value !== 0) {
+      row.total = (row.last.value / row.first.value - 1) * 100
     }
+  }
+
+  const order = Array.from(
+    { length: 12 },
+    (_, i) => ((startMonth + i) % 12) + 1
+  )
+  const stats: MonthlyReturns['stats'] = {}
+
+  for (const month of order) {
+    stats[month] = describeChanges(
+      rows
+        .map(row => row.cells[month])
+        .filter(cell => cell && cell.pct !== null && !cell.open)
+        .map(cell => cell.pct)
+    )
   }
 
   return {
-    years: Object.keys(cells)
-      .map(Number)
-      .sort((a, b) => b - a),
-    cells,
-    maxAbsPct
+    order,
+    rows,
+    stats,
+    totalStats: describeChanges(
+      rows.filter(row => row.total !== null && !row.open).map(row => row.total)
+    )
   }
 }
 

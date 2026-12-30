@@ -13,7 +13,7 @@
             <input
               type="checkbox"
               class="form-control"
-              :checked="showValues"
+              :checked="settings.showValues"
               @change="$store.commit(paneId + '/TOGGLE_SHOW_VALUES')"
             />
             <div></div>
@@ -39,38 +39,87 @@
       Caricamento…
     </div>
     <div
-      v-else-if="!returns || !returns.years.length"
+      v-else-if="!returns || !returns.rows.length"
       class="pane-monthly-returns__message"
     >
       Nessuna rilevazione quotata per {{ market }}.
     </div>
-    <div v-else class="pane-monthly-returns__scroll hide-scrollbar">
-      <table class="pane-monthly-returns__table">
-        <thead>
-          <tr>
-            <th></th>
-            <th v-for="(label, index) of months" :key="index">{{ label }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="year of returns.years" :key="year">
-            <th>{{ year }}</th>
-            <td
-              v-for="(label, index) of months"
-              :key="index"
-              :style="cellStyle(returns.cells[year][index + 1])"
-              :class="cellClass(returns.cells[year][index + 1])"
-              v-tippy="{ placement: 'top', delay: [200, 0] }"
-              :title="cellTitle(returns.cells[year][index + 1], year, index)"
-            >
-              <span v-if="showValues">{{
-                cellText(returns.cells[year][index + 1])
-              }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <label class="pane-monthly-returns__bar">
+        Inizio campagna
+        <select
+          class="form-control"
+          :value="settings.startMonth"
+          @change="
+            $store.commit(paneId + '/SET_START_MONTH', +$event.target.value)
+          "
+        >
+          <option
+            v-for="(label, index) of monthsFull"
+            :key="index"
+            :value="index"
+          >
+            {{ label }}
+          </option>
+        </select>
+      </label>
+      <div class="pane-monthly-returns__scroll hide-scrollbar">
+        <table
+          class="pane-monthly-returns__table"
+          :class="settings.startMonth && '-seasons'"
+        >
+          <thead>
+            <tr>
+              <th></th>
+              <th v-for="month of returns.order" :key="month">
+                {{ months[month - 1] }}
+              </th>
+              <th v-if="settings.showTotal" class="-total">Totale</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row of returns.rows" :key="row.year">
+              <th>{{ row.label }}</th>
+              <td
+                v-for="month of returns.order"
+                :key="month"
+                :style="cellStyle(row.cells[month])"
+                :class="cellClass(row.cells[month])"
+                v-tippy="{ placement: 'top', delay: [200, 0] }"
+                :title="cellTitle(row, month)"
+              >
+                <span v-if="settings.showValues">{{
+                  cellText(row.cells[month])
+                }}</span>
+              </td>
+              <td
+                v-if="settings.showTotal"
+                class="-total"
+                v-tippy="{ placement: 'top', delay: [200, 0] }"
+                :title="totalTitle(row)"
+              >
+                {{ row.total === null ? '' : formatPercent(row.total)
+                }}{{ row.open && row.total !== null ? '*' : '' }}
+              </td>
+            </tr>
+          </tbody>
+          <tfoot v-if="summaryRows.length">
+            <tr v-for="summary of summaryRows" :key="summary.label">
+              <th>{{ summary.label }}</th>
+              <td
+                v-for="(cell, index) of summary.cells"
+                :key="index"
+                :class="index === 12 && '-total'"
+                v-tippy="{ placement: 'top', delay: [200, 0] }"
+                :title="cell.title"
+              >
+                {{ cell.text }}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -81,40 +130,19 @@ import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '../panes/PaneHeader.vue'
 import {
   MonthlyReturnCell,
+  MonthlyReturnRow,
+  MonthlyStats,
   MonthlyReturns as MonthlyReturnsData,
   computeMonthlyReturns
 } from '@/utils/agriAnalysis'
+import { colorCap, heatStyle } from '@/utils/heatColors'
 import { isAgriMarket } from '@/services/productsService'
-
-const MONTHS = [
-  'Gen',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mag',
-  'Giu',
-  'Lug',
-  'Ago',
-  'Set',
-  'Ott',
-  'Nov',
-  'Dic'
-]
-
-const MONTHS_FULL = [
-  'gennaio',
-  'febbraio',
-  'marzo',
-  'aprile',
-  'maggio',
-  'giugno',
-  'luglio',
-  'agosto',
-  'settembre',
-  'ottobre',
-  'novembre',
-  'dicembre'
-]
+import {
+  MONTHS,
+  MONTHS_FULL,
+  SEASONAL_MIN_SEASONS
+} from '../seasonality/constants'
+import { METHOD_NOTES } from './constants'
 
 const PRICE_FIELD_LABELS = {
   mid: 'punto medio (min+max)/2',
@@ -143,6 +171,7 @@ function formatDate(date: string) {
 })
 export default class MonthlyReturns extends Mixins(PaneMixin) {
   months = MONTHS
+  monthsFull = MONTHS_FULL
   loading = false
   error: string = null
   points: [string, number | null, number | null][] = null
@@ -155,23 +184,19 @@ export default class MonthlyReturns extends Mixins(PaneMixin) {
     return (this.pane.markets || []).find(isAgriMarket) || null
   }
 
-  get priceField() {
-    return this.$store.state[this.paneId].priceField
+  get settings() {
+    return this.$store.state[this.paneId]
   }
 
-  get showValues() {
-    return this.$store.state[this.paneId].showValues
-  }
-
-  get scaleColors() {
-    return this.$store.state[this.paneId].scaleColors
-  }
-
-  get generatedAt() {
+  get meta() {
     const borsa = this.market && this.market.split(':')[0].toLowerCase()
     const meta = borsa && this.$store.state.agri.meta[borsa]
 
-    return meta ? meta.meta.generated_at : null
+    return meta ? meta.meta : null
+  }
+
+  get generatedAt() {
+    return this.meta ? this.meta.generated_at : null
   }
 
   get returns(): MonthlyReturnsData {
@@ -179,15 +204,64 @@ export default class MonthlyReturns extends Mixins(PaneMixin) {
       return null
     }
 
-    return computeMonthlyReturns(this.points, this.priceField)
+    return computeMonthlyReturns(this.points, {
+      field: this.settings.priceField,
+      method: this.settings.method,
+      startMonth: this.settings.startMonth,
+      lastBulletin: this.meta ? this.meta.last_date : null
+    })
+  }
+
+  get cap(): number {
+    return colorCap(
+      this.returns.rows.flatMap(row =>
+        Object.values(row.cells).map(cell => cell.pct)
+      ),
+      this.settings.capMode,
+      this.settings.capManual
+    )
+  }
+
+  get summaryRows() {
+    const rows: [string, string, (stats: MonthlyStats) => string][] = [
+      ['showMean', 'Media', stats => percentFormat.format(stats.mean)],
+      ['showMedian', 'Mediana', stats => percentFormat.format(stats.median)],
+      [
+        'showUp',
+        '% rialzi',
+        stats => Math.round((stats.up / stats.n) * 100) + '%'
+      ]
+    ]
+    const all = this.returns.order.map(month => this.returns.stats[month])
+
+    if (this.settings.showTotal) {
+      all.push(this.returns.totalStats)
+    }
+
+    return rows
+      .filter(([prop]) => this.settings[prop])
+      .map(([, label, format]) => ({
+        label,
+        cells: all.map(stats => {
+          const n = stats ? stats.n : 0
+
+          return n < SEASONAL_MIN_SEASONS
+            ? { text: '', title: `Storico insufficiente (${n} anni)` }
+            : {
+                text: format(stats),
+                title: `${label} su ${n} anni: ${stats.up} in rialzo su ${n}`
+              }
+        })
+      }))
   }
 
   get methodNote() {
     return (
-      'Variazione % tra la prima e l’ultima rilevazione quotata di ogni mese ' +
-      `(${PRICE_FIELD_LABELS[this.priceField]}). ` +
+      METHOD_NOTES[this.settings.method] +
+      ` Prezzo: ${PRICE_FIELD_LABELS[this.settings.priceField]}. ` +
       'Le settimane non quotate sono saltate, mai riempite. ' +
-      'Mesi con meno di 2 rilevazioni: cella vuota.'
+      'Totale = ultima contro prima quotazione della riga: non è la somma dei mesi; * = riga in corso. ' +
+      `Media, mediana e % di rialzi: almeno ${SEASONAL_MIN_SEASONS} anni, periodo in corso escluso.`
     )
   }
 
@@ -238,46 +312,57 @@ export default class MonthlyReturns extends Mixins(PaneMixin) {
   }
 
   cellStyle(cell: MonthlyReturnCell) {
-    if (!cell || cell.pct === null || cell.pct === 0) {
-      return null
-    }
-
-    let strength = 60
-
-    if (this.scaleColors && this.returns.maxAbsPct) {
-      // 20% .. 90% opacity, proportional to |%| (sign gives the color)
-      strength =
-        20 + 70 * Math.min(1, Math.abs(cell.pct) / this.returns.maxAbsPct)
-    }
-
-    const color =
-      cell.pct > 0 ? 'var(--theme-buy-base)' : 'var(--theme-sell-base)'
-
-    return {
-      backgroundColor: `color-mix(in srgb, ${color} ${strength.toFixed(0)}%, transparent)`
-    }
+    return cell ? heatStyle(cell.pct, this.cap, this.settings) : null
   }
 
-  cellTitle(cell: MonthlyReturnCell, year: number, monthIndex: number) {
-    const label = `${MONTHS_FULL[monthIndex]} ${year}`
+  formatPercent(value: number) {
+    return percentFormat.format(value)
+  }
+
+  cellTitle(row: MonthlyReturnRow, month: number) {
+    const cell = row.cells[month]
+    const year = row.year + (month > this.settings.startMonth ? 0 : 1)
+    const label = `${MONTHS_FULL[month - 1]} ${year}`
 
     if (!cell) {
       return `${label}: nessuna rilevazione quotata`
     }
 
-    const first = `${formatDate(cell.first.date)}: ${priceFormat.format(
-      cell.first.value
-    )}`
+    const average = this.settings.method === 'average'
+    const value = average
+      ? `media ${priceFormat.format(cell.mean)}`
+      : `${formatDate(cell.last.date)}: ${priceFormat.format(cell.last.value)}`
+    const count =
+      (cell.n === 1 ? '1 rilevazione' : `${cell.n} rilevazioni`) +
+      (cell.open ? ', mese in corso' : '')
 
     if (cell.pct === null) {
-      return `${label}: una sola rilevazione (${first})`
+      return (
+        `${label}: nessun confronto, ` +
+        (this.settings.method === 'firstLast'
+          ? 'una sola rilevazione'
+          : 'mese precedente non quotato') +
+        ` (${value}; ${count})`
+      )
     }
 
-    const last = `${formatDate(cell.last.date)}: ${priceFormat.format(
-      cell.last.value
-    )}`
+    const base = average
+      ? `media ${priceFormat.format(cell.base.value)} del mese precedente`
+      : `${formatDate(cell.base.date)}: ${priceFormat.format(cell.base.value)}`
 
-    return `${label}: ${percentFormat.format(cell.pct)}% — da ${first} a ${last} (${cell.n} rilevazioni)`
+    return `${label}: ${percentFormat.format(cell.pct)}% — da ${base} a ${value} (${count})`
+  }
+
+  totalTitle(row: MonthlyReturnRow) {
+    if (row.total === null) {
+      return `${row.label}: una sola rilevazione, nessun confronto`
+    }
+
+    return (
+      `${row.label}${row.open ? ' (in corso)' : ''}: ${percentFormat.format(row.total)}% — ` +
+      `da ${formatDate(row.first.date)}: ${priceFormat.format(row.first.value)} ` +
+      `a ${formatDate(row.last.date)}: ${priceFormat.format(row.last.value)}`
+    )
   }
 }
 </script>
@@ -303,6 +388,17 @@ export default class MonthlyReturns extends Mixins(PaneMixin) {
 
     &.-error {
       color: var(--theme-sell-base);
+    }
+  }
+
+  &__bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 12px;
+    color: var(--theme-color-o75);
+
+    select {
+      padding: 0.1rem 0.25rem;
+      font-size: 11px;
     }
   }
 
@@ -334,9 +430,29 @@ export default class MonthlyReturns extends Mixins(PaneMixin) {
       z-index: 1;
     }
 
-    tbody th {
+    thead th:first-child {
+      width: 5em;
+    }
+
+    &.-seasons thead th:first-child {
+      width: 5.5em;
+    }
+
+    tbody th,
+    tfoot th {
       text-align: right;
-      width: 3.5em;
+    }
+
+    tfoot td {
+      color: var(--theme-color-o75);
+    }
+
+    tfoot tr:first-child > * {
+      border-top: 1px solid var(--theme-color-o20);
+    }
+
+    .-total {
+      border-left: 1px solid var(--theme-color-o20);
     }
 
     td {

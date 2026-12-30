@@ -15,11 +15,11 @@
       </select>
       <p class="text-muted mt4 mb0">
         Variazione % tra l’ultima quotazione e quella della stessa settimana ISO
-        1, 4, 13 e 52 settimane prima. Se quella settimana non è quotata la
-        cella resta vuota: non si usa una settimana vicina.
+        di N settimane prima. Se quella settimana non è quotata la cella resta
+        vuota: non si usa una settimana vicina.
       </p>
     </div>
-    <div class="form-group mb8">
+    <div class="form-group mb16">
       <label class="checkbox-control">
         <input
           type="checkbox"
@@ -31,26 +31,38 @@
         <span>Solo i prodotti quotati nell’ultimo listino</span>
       </label>
     </div>
-    <div class="form-group">
-      <label class="checkbox-control">
-        <input
-          type="checkbox"
-          class="form-control"
-          :checked="settings.scaleColors"
-          @change="$store.commit(paneId + '/TOGGLE_SCALE_COLORS')"
-        />
-        <div></div>
-        <span>Intensità del colore proporzionale alla variazione</span>
-      </label>
+    <div class="form-group mb16">
+      <label>Periodi (settimane)</label>
+      <div class="market-map-lags">
+        <label
+          v-for="weeks of lagChoices"
+          :key="weeks"
+          class="checkbox-control"
+        >
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="settings.lags[weeks]"
+            :disabled="isOnlyLag(weeks)"
+            @change="$store.commit(paneId + '/TOGGLE_LAG', weeks)"
+          />
+          <div></div>
+          <span>{{ weeks }}</span>
+        </label>
+      </div>
     </div>
+    <heat-color-settings :paneId="paneId" />
   </div>
 </template>
 
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator'
+import { MAP_LAG_CHOICES } from '@/utils/agriAnalysis'
+import HeatColorSettings from '../framework/HeatColorSettings.vue'
 
 @Component({
   name: 'MarketMapSettings',
+  components: { HeatColorSettings },
   props: {
     paneId: {
       type: String,
@@ -60,9 +72,24 @@ import { Component, Vue } from 'vue-property-decorator'
 })
 export default class MarketMapSettings extends Vue {
   paneId: string
+  lagChoices = MAP_LAG_CHOICES
 
   get settings() {
     return this.$store.state[this.paneId]
   }
+
+  isOnlyLag(weeks: number) {
+    const { lags } = this.settings
+
+    return lags[weeks] && MAP_LAG_CHOICES.filter(w => lags[w]).length === 1
+  }
 }
 </script>
+
+<style lang="scss" scoped>
+.market-map-lags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+</style>

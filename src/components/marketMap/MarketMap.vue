@@ -133,11 +133,12 @@ import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '../panes/PaneHeader.vue'
 import {
   LagChange,
-  MAP_LAGS,
+  MAP_LAG_CHOICES,
   ProductChanges,
   computeLagChanges,
   isoWeekOf
 } from '@/utils/agriAnalysis'
+import { colorCap, heatStyle } from '@/utils/heatColors'
 import { AgriProduct } from '@/store/agri'
 import { isExchangeLocked } from '@/store/exchanges'
 
@@ -187,7 +188,6 @@ interface MapRow {
   name: 'MarketMap'
 })
 export default class MarketMap extends Mixins(PaneMixin) {
-  lags = MAP_LAGS
   loading = false
   error: string = null
   recent: { [market: string]: [string, number | null, number | null][] } = {}
@@ -199,6 +199,10 @@ export default class MarketMap extends Mixins(PaneMixin) {
 
   get settings() {
     return this.$store.state[this.paneId]
+  }
+
+  get lags(): number[] {
+    return MAP_LAG_CHOICES.filter(weeks => this.settings.lags[weeks])
   }
 
   get borse() {
@@ -271,7 +275,7 @@ export default class MarketMap extends Mixins(PaneMixin) {
     return this.groupProducts.map((product, order) => {
       const points = this.recent[product.market]
       const data = points
-        ? computeLagChanges(points, this.settings.priceField)
+        ? computeLagChanges(points, this.settings.priceField, this.lags)
         : null
 
       return {
@@ -353,13 +357,14 @@ export default class MarketMap extends Mixins(PaneMixin) {
     return sections
   }
 
-  // max |%| per lag over visible rows (color scale)
-  get maxAbs(): number[] {
+  // |%| with full color, per column over the visible rows
+  get caps(): number[] {
     return this.lags.map((lag, index) =>
-      this.rows.reduce((max, row) => {
-        const pct = this.rowChanges(row)[index].pct
-        return pct === null ? max : Math.max(max, Math.abs(pct))
-      }, 0)
+      colorCap(
+        this.rows.map(row => this.rowChanges(row)[index].pct),
+        this.settings.capMode,
+        this.settings.capManual
+      )
     )
   }
 
@@ -367,7 +372,7 @@ export default class MarketMap extends Mixins(PaneMixin) {
     return (
       `Prezzo: ${PRICE_FIELD_LABELS[this.settings.priceField]}. ` +
       'Variazione % tra l’ultima quotazione di ogni prodotto e quella della settimana ISO ' +
-      'esattamente 1, 4, 13 e 52 settimane prima; se quella settimana non è quotata la cella è vuota ' +
+      `esattamente ${this.lags.join(', ')} settimane prima; se quella settimana non è quotata la cella è vuota ` +
       '(nessuna settimana vicina al suo posto). Le % non dipendono dall’unità, ma i prezzi ' +
       'restano ciascuno nella sua unità e non vengono combinati. ' +
       'Colori in scala per colonna. Prodotti non quotati nell’ultimo listino: attenuati o nascosti.'
@@ -417,23 +422,7 @@ export default class MarketMap extends Mixins(PaneMixin) {
   }
 
   cellStyle(change: LagChange, index: number) {
-    if (change.pct === null || change.pct === 0) {
-      return null
-    }
-
-    let strength = 55
-
-    if (this.settings.scaleColors && this.maxAbs[index]) {
-      strength =
-        15 + 70 * Math.min(1, Math.abs(change.pct) / this.maxAbs[index])
-    }
-
-    const color =
-      change.pct > 0 ? 'var(--theme-buy-base)' : 'var(--theme-sell-base)'
-
-    return {
-      backgroundColor: `color-mix(in srgb, ${color} ${strength.toFixed(0)}%, transparent)`
-    }
+    return heatStyle(change.pct, this.caps[index], this.settings)
   }
 
   productTitle(row: MapRow) {
@@ -492,7 +481,7 @@ export default class MarketMap extends Mixins(PaneMixin) {
     try {
       const recent = await this.$store.dispatch('agri/fetchRecent', {
         markets,
-        weeks: Math.max(...MAP_LAGS) + 1
+        weeks: Math.max(...MAP_LAG_CHOICES) + 1
       })
 
       if (key === this.groupProducts.map(p => p.market).join(',')) {

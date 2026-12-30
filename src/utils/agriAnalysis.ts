@@ -584,6 +584,7 @@ function isoMonday(date: string) {
 }
 
 export const MAP_LAGS = [1, 4, 13, 52]
+export const MAP_LAG_CHOICES = [1, 2, 4, 8, 13, 26, 52]
 
 export interface LagChange {
   weeks: number

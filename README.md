@@ -5,7 +5,7 @@ Analisi dei prezzi all'ingrosso delle borse merci italiane, nel browser.
 Sito: https://a1oysio.github.io/agri-aggr/
 
 Griglia di panel configurabili, grafico con indicatori scrivibili dall'utente,
-stagionalità, analisi dello stoccaggio, mappa del listino e novità del bollettino.
+stagionalità, mappa del listino e novità del bollettino.
 
 ## Dati
 

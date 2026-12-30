@@ -116,7 +116,6 @@ export interface Renderer {
   timeframe: number
   timestamp: number
   localTimestamp: number
-  lastTradeTimestamp?: number
   length: number
   bar: Bar
   sources: { [name: string]: Bar }
@@ -127,7 +126,6 @@ export interface Renderer {
 }
 
 export interface RendererIndicatorData {
-  canRender: boolean
   variables: IndicatorVariable[]
   functions: IndicatorFunction[]
   plotsOptions?: any[]
@@ -135,7 +133,6 @@ export interface RendererIndicatorData {
 }
 
 export interface IndicatorSeriePoint {
-  rendered?: boolean
   time: number
   value?: number
   open?: number

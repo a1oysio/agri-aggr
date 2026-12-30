@@ -68,7 +68,7 @@
       "priceLineVisible": false,
       "lastValueVisible": false
     },
-    "description": "Medie mobili semplici del punto medio (min+max)/2, calcolato. La finestra conta le rilevazioni quotate, non le settimane di calendario: le settimane senza listino sono saltate. Compare dopo il doppio della finestra più lunga."
+    "description": "Medie mobili semplici del punto medio (min+max)/2, calcolato. La finestra conta le rilevazioni quotate, non le settimane di calendario: le settimane senza listino sono saltate. Ogni media compare quando la sua finestra è piena."
   },
   "bollinger": {
     "enabled": false,

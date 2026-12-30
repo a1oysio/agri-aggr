@@ -66,7 +66,11 @@ export default defineConfig(({ mode }) => {
         defaultImport: 'url' // 👈
       }),
       visualizer(),
-      monacoEditorPlugin.default({}),
+      monacoEditorPlugin.default({
+        // default: outDir + base, a doubled folder when base is not /
+        customDistPath: (root, outDir) =>
+          path.resolve(root, outDir, 'monacoeditorwork')
+      }),
       qrcode() // only applies in dev mode
       // Add the terser plugin for production builds to remove console.log
     ],

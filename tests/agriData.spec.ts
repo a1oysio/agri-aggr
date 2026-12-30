@@ -229,10 +229,31 @@ describe('partial loading', () => {
 
   test('a failed reload keeps the previous data', async () => {
     const previous = await load()
-    const dataset = await loadAgriDataset(failing, ['verona'], previous)
+    const dataset = await loadAgriDataset(failing, ['verona'], () => previous)
 
     expect(dataset.exchanges.verona).toBe(previous.exchanges.verona)
     expect(dataset.errors.verona).toMatch('HTTP 500')
+  })
+
+  test('two loads at once do not erase each other', async () => {
+    let current = await load(['verona'])
+    let release: () => void
+    const wait = new Promise<void>(resolve => (release = resolve))
+    const slow = loadAgriDataset(
+      file => wait.then(() => fixtures(file)),
+      ['bologna'],
+      () => current
+    )
+
+    // ends while bologna is still downloading
+    current = new AgriDataset({ ...current.exchanges, foggia: null }, {})
+    release()
+
+    expect(Object.keys((await slow).exchanges).sort()).toEqual([
+      'bologna',
+      'foggia',
+      'verona'
+    ])
   })
 
   test('nothing loaded at all is an error', async () => {

@@ -37,10 +37,23 @@ function closeOHLCWithGaps(fn: IndicatorFunction) {
 }
 
 /**
+ * Output of a function whose window is full, NaN before (never an average of
+ * fewer observations than declared). NaN and not null: null counts as 0 in
+ * `basis - 2 * spread`. chart.ts does not draw it.
+ */
+function ready(state, output) {
+  return state.count < state.window - 1 ? NaN : output
+}
+
+/**
  * Adds current fn value to point array when candle close
  * @param fn
  */
 function accumulatePoints(fn: IndicatorFunction) {
+  if (Number.isNaN(fn.state.output)) {
+    return
+  }
+
   fn.state.points.push(fn.state.output)
   fn.state.count++
 
@@ -56,7 +69,7 @@ function accumulatePoints(fn: IndicatorFunction) {
  * @param fn
  */
 function accumulatePointsAverage(fn: IndicatorFunction) {
-  if (typeof fn.state.output === 'undefined') {
+  if (typeof fn.state.output === 'undefined' || Number.isNaN(fn.state.output)) {
     return
   }
 
@@ -77,6 +90,10 @@ function accumulatePointsAverage(fn: IndicatorFunction) {
  * @param fn
  */
 function accumulateStoch(fn: IndicatorFunction) {
+  if (Number.isNaN(fn.state.output)) {
+    return
+  }
+
   fn.state.lows.push(fn.state.low)
   fn.state.highs.push(fn.state.high)
   fn.state.count++
@@ -561,9 +578,9 @@ export default {
       state.output = value
 
       if (state.count > 1) {
-        return Math.max.apply(null, state.points)
+        return ready(state, Math.max.apply(null, state.points))
       } else {
-        return value
+        return ready(state, value)
       }
     }
   },
@@ -589,9 +606,9 @@ export default {
       state.output = value
 
       if (state.count > 1) {
-        return Math.min.apply(null, state.points)
+        return ready(state, Math.min.apply(null, state.points))
       } else {
-        return value
+        return ready(state, value)
       }
     }
   },
@@ -636,7 +653,7 @@ export default {
       const average = sumY / count
       const intercept = average - (slope * sumX) / length + slope
 
-      return intercept + slope * (count - 1)
+      return ready(state, intercept + slope * (count - 1))
     }
   },
   avg: {
@@ -670,7 +687,7 @@ export default {
     next: accumulatePointsAverage,
     update(state, value) {
       state.output = value
-      return state.sum + value
+      return ready(state, state.sum + value)
     }
   },
   sma: {
@@ -689,7 +706,7 @@ export default {
     update(state, value) {
       const average = (state.sum + value) / (state.count + 1)
       state.output = value
-      return average
+      return ready(state, average)
     }
   },
   cma: {
@@ -707,7 +724,7 @@ export default {
     next: accumulatePointsAverage,
     update(state, value) {
       state.output = (state.sum + value) / (state.count + 1)
-      return state.output
+      return ready(state, state.output)
     }
   },
   ema: {
@@ -733,7 +750,7 @@ export default {
         state.output = value
       }
 
-      return state.output
+      return ready(state, state.output)
     }
   },
   /**
@@ -781,7 +798,7 @@ export default {
     update(state, value) {
       state.output = value
 
-      return state.count ? state.points[0] : value
+      return ready(state, state.count ? state.points[0] : value)
     }
   },
   rma: {
@@ -807,7 +824,7 @@ export default {
         state.output = value
       }
 
-      return state.output
+      return ready(state, state.output)
     }
   },
   merge_overlapping_intervals: {
@@ -893,7 +910,7 @@ export default {
 
       state.output = (100 * (close - lowest)) / (highest - lowest || 1)
 
-      return state.output
+      return ready(state, state.output)
     }
   },
   na(val) {

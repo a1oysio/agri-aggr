@@ -1,26 +1,5 @@
 <template>
   <div class="settings-chart">
-    <div class="form-group mb16">
-      <label>
-        Refresh chart every
-        <code v-text="refreshRateHms" class="text-color-base"></code>
-      </label>
-
-      <slider
-        :min="0"
-        :max="10000"
-        :step="100"
-        :show-completion="true"
-        class="mt8"
-        :value="refreshRate"
-        @input="$store.commit(paneId + '/SET_REFRESH_RATE', $event)"
-        @reset="$store.commit(paneId + '/SET_REFRESH_RATE', 500)"
-      ></slider>
-    </div>
-    <p v-if="refreshRate < 500" class="form-feedback">
-      <i class="icon-warning"></i> Low refresh rate can be <u>very</u> CPU
-      intensive
-    </p>
     <div class="form-group mb8">
       <label class="checkbox-control">
         <input
@@ -222,7 +201,6 @@
 </template>
 
 <script lang="ts">
-import { getHms } from '@/utils/helpers'
 import { Component, Vue } from 'vue-property-decorator'
 import Slider from '@/components/framework/picker/Slider.vue'
 import ToggableGroup from '@/components/framework/ToggableGroup.vue'
@@ -253,10 +231,6 @@ export default class ChartSettings extends Vue {
 
   get fillGapsWithEmpty() {
     return this.$store.state[this.paneId].fillGapsWithEmpty
-  }
-
-  get refreshRate() {
-    return this.$store.state[this.paneId].refreshRate
   }
 
   get showVerticalGridlines() {
@@ -305,10 +279,6 @@ export default class ChartSettings extends Vue {
 
   get showTimeScale() {
     return this.$store.state[this.paneId].showTimeScale
-  }
-
-  get refreshRateHms() {
-    return getHms(this.refreshRate)
   }
 }
 </script>

@@ -177,10 +177,6 @@ export default class ChartControl {
           this.chart.refreshAllIndicatorAdapters()
           this.chart.renderAll()
           break
-        case this.chart.paneId + '/SET_REFRESH_RATE':
-          this.chart.clearQueue()
-          this.chart.setupQueue()
-          break
         case this.chart.paneId + '/TOGGLE_LEGEND':
         case this.chart.paneId + '/TOGGLE_INDICATORS':
           if (

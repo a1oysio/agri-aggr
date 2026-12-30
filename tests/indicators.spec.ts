@@ -108,6 +108,31 @@ describe('indicatori solo prezzo', () => {
     expect(out[4][0].value).toBeCloseTo(30)
   })
 
+  test('media mobile: ogni linea parte quando la sua finestra è piena', () => {
+    const out = run('movingaverages', [100, 200, 300, 400].map(flat), {
+      fastlen: 2,
+      midlen: 4,
+      slowlen: 52
+    })
+
+    expect(out.map(points => points[0].value)).toEqual([NaN, 150, 250, 350])
+    expect(out.map(points => points[1].value)).toEqual([NaN, NaN, NaN, 250])
+    expect(out.every(points => isNaN(points[2].value))).toBe(true)
+  })
+
+  test('Bollinger e Donchian: nessuna banda con la finestra incompleta', () => {
+    for (const [id, opts] of [
+      ['bollinger', { blen: 3 }],
+      ['donchian', { dlen: 3 }]
+    ] as const) {
+      const out = run(id, [flat(10), flat(20), flat(30)], opts)
+
+      expect(out[1][0].lowerValue).toBeNaN()
+      expect(out[1][0].higherValue).toBeNaN()
+      expect(out[2][0].lowerValue).not.toBeNaN()
+    }
+  })
+
   test('Bollinger: serie costante => bande uguali alla media', () => {
     const out = run('bollinger', [flat(50), flat(50), flat(50), flat(50)], {
       blen: 3

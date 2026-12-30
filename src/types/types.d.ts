@@ -6,21 +6,6 @@ export interface Market {
   pair: string
 }
 
-export interface Trade {
-  exchange: string
-  pair: string
-  timestamp: number
-  price: number
-  size: number
-  side: 'buy' | 'sell'
-  originalPrice?: number
-  avgPrice?: number
-  amount?: number
-  count?: number
-  liquidation?: boolean
-  slippage?: number
-}
-
 export interface Volumes {
   timestamp: number
   vbuy: number

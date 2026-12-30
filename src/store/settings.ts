@@ -3,7 +3,6 @@ import Vue from 'vue'
 import { ActionTree, Module, MutationTree } from 'vuex'
 
 import DEFAULTS_STATE from './defaultSettings.json'
-import { StorageTerms } from '@/utils/agriAnalysis'
 import {
   getColorLuminance,
   getLinearShade,
@@ -41,8 +40,6 @@ export interface SettingsState {
   previousSearchSelections?: PreviousSearchSelection[]
   timeframes?: { label: string; value: string }[]
   favoriteTimeframes?: { [timeframe: number]: string }
-  // storage contract per agri market (user data, see utils/agriAnalysis)
-  storageTerms: { [market: string]: StorageTerms }
   normalizeWatermarks: boolean
   alerts: number | boolean
   alertsLineStyle: number
@@ -295,17 +292,6 @@ const actions = {
 } as ActionTree<SettingsState, ModulesState>
 
 const mutations = {
-  SET_STORAGE_TERMS(state, { market, terms }) {
-    if (!state.storageTerms) {
-      Vue.set(state, 'storageTerms', {})
-    }
-
-    if (terms) {
-      Vue.set(state.storageTerms, market, terms)
-    } else {
-      Vue.delete(state.storageTerms, market)
-    }
-  },
   TOGGLE_ANIMATIONS(state) {
     state.disableAnimations = !state.disableAnimations
   },

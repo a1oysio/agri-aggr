@@ -91,16 +91,15 @@
             <i class="icon-upload"></i>
             <span>Upload template file</span>
           </button>
-          <Btn
+          <button
             type="button"
             class="dropdown-item -cases"
-            :loading="fetchingWords"
             @click.stop="createBlankWorkspace"
             @mousedown.prevent
           >
             <i class="icon-plus"></i>
             <span>Create blank template</span>
-          </Btn>
+          </button>
         </dropdown>
       </div>
       <table v-if="workspaces.length" class="table mt8 table--inset">
@@ -192,7 +191,6 @@
         <color-picker-control
           :value="buyColor"
           label="Buy color"
-          @close="regenerateSwatch"
           @input="
             $store.dispatch('settings/setColor', {
               type: 'BUY',
@@ -206,7 +204,6 @@
         <color-picker-control
           :value="sellColor"
           label="Sell color"
-          @close="regenerateSwatch"
           @input="
             $store.dispatch('settings/setColor', {
               type: 'SELL',
@@ -289,7 +286,6 @@ import dialogService from '../../services/dialogService'
 import OtherSettings from './OtherSettings.vue'
 import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
 import ToggableSection from '@/components/framework/ToggableSection.vue'
-import Btn from '@/components/framework/Btn.vue'
 import importService from '@/services/importService'
 import workspacesService from '@/services/workspacesService'
 
@@ -298,7 +294,6 @@ import DialogMixin from '@/mixins/dialogMixin'
 export default {
   mixins: [DialogMixin],
   components: {
-    Btn,
     // eslint-disable-next-line vue/no-reserved-component-names
     Dialog,
     Exchange,
@@ -311,8 +306,7 @@ export default {
       currentWorkspace: null,
       workspaces: [],
       workspaceDropdownId: null,
-      workspaceDropdownTrigger: null,
-      fetchingWords: false
+      workspaceDropdownTrigger: null
     }
   },
   computed: {
@@ -371,7 +365,7 @@ export default {
     },
 
     openWorkspace(id, newWindow = false) {
-      const url = window.location.href.replace(this.currentWorkspace.id, id)
+      const url = workspacesService.getUrl(id)
 
       if (newWindow) {
         window.open(url)
@@ -432,36 +426,9 @@ export default {
     },
 
     async createBlankWorkspace() {
-      const fetchWithTimeout = async (url, options, timeout = 5000) => {
-        return Promise.race([
-          fetch(url, options),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Request timed out')), timeout)
-          )
-        ])
-      }
-
-      let randomName = 'Untitled'
-      try {
-        this.fetchingWords = true
-        const response = await fetchWithTimeout(
-          'https://random-word-api.herokuapp.com/word?number=2',
-          undefined,
-          3000 // Set timeout to 3 seconds
-        )
-        const words = await response.json()
-        randomName = words
-          .map(word => word[0].toUpperCase() + word.slice(1))
-          .join('')
-      } catch (error) {
-        console.error('Failed to fetch random name:', error)
-      } finally {
-        this.fetchingWords = false
-      }
-
       const name = await dialogService.prompt({
         label: 'Name',
-        input: randomName,
+        input: 'Untitled',
         action: 'Name the template',
         placeholder: 'Name (or leave empty)',
         submitLabel: 'Create'
@@ -505,12 +472,6 @@ export default {
 
       if (name) {
         await workspacesService.renameWorkspace(workspace, name)
-
-        history.replaceState(
-          {},
-          '',
-          window.location.href.replace(this.currentWorkspace.id, workspace.id)
-        )
 
         await this.getWorkspaces()
       }
@@ -582,55 +543,6 @@ export default {
       } else {
         this.workspaceDropdownTrigger = event.currentTarget
         this.workspaceDropdownId = workspaceId
-      }
-    },
-
-    async regenerateSwatch(colorDidChanged) {
-      if (!colorDidChanged) {
-        return
-      }
-
-      if (
-        await dialogService.confirm({
-          message: `Generate thresholds colors ? 
-          <i
-            class="icon-info -lower ml4" 
-            title="Will override every thresholds color with global buy / sell colors" 
-          />`,
-          html: true,
-          ok: 'Yes please',
-          cancel: 'No thanks'
-        })
-      ) {
-        const buyColor = this.$store.state.settings.buyColor
-        const sellColor = this.$store.state.settings.sellColor
-
-        for (const paneId in this.$store.state.panes.panes) {
-          if (/^trades/.test(this.$store.state.panes.panes[paneId].type)) {
-            this.$store.dispatch(`${paneId}/generateSwatch`, {
-              color: buyColor,
-              side: 'buy',
-              baseVariance: 0.25
-            })
-
-            this.$store.dispatch(`${paneId}/generateSwatch`, {
-              color: sellColor,
-              side: 'sell',
-              baseVariance: 0.25
-            })
-
-            // force refresh
-            this.$store.state[paneId].thresholds = JSON.parse(
-              JSON.stringify(this.$store.state[paneId].thresholds)
-            )
-            this.$store.commit(paneId + '/SET_THRESHOLD_COLOR', {})
-          }
-        }
-
-        this.$store.commit(
-          `settings/SET_BACKGROUND_COLOR`,
-          this.$store.state.settings.backgroundColor
-        )
       }
     }
   }

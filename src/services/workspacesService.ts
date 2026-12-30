@@ -23,7 +23,12 @@ import { PanesState } from '@/store/panes'
 import alertService, { MarketAlerts } from './alertService'
 import dialogService from './dialogService'
 import notificationService from './notificationService'
-import { copyLegacyDatabase, DB_NAME, STORAGE_KEYS } from './storage'
+import {
+  copyLegacyDatabase,
+  DB_NAME,
+  STORAGE_KEYS,
+  workspaceUrl
+} from './storage'
 
 export interface AggrDB extends DBSchema {
   products: {
@@ -155,9 +160,16 @@ class WorkspacesService {
           console.log(`[idb] blocked received`)
           // …
         },
-        blocking() {
-          console.log(`[idb] blocking received`)
-          // …
+        blocking: () => {
+          // another tab deletes or upgrades the database, and waits for this one
+          this.db?.close()
+          store.dispatch('app/showNotice', {
+            id: 'database-closed',
+            type: 'error',
+            title:
+              'I dati salvati sono stati sostituiti da un’altra scheda: ricarica la pagina. Le modifiche fatte qui non vengono più salvate.',
+            timeout: 1000 * 60 * 60 * 24
+          })
         },
         terminated() {
           alert('Browser abnormally terminated the connection with aggr db.')
@@ -355,15 +367,8 @@ class WorkspacesService {
   }
 
   async setCurrentWorkspace(workspace: Workspace) {
-    let previousWorkspaceId
-
     if (this.workspace) {
-      previousWorkspaceId = this.workspace.id
-
-      window.location.href = window.location.href.replace(
-        previousWorkspaceId,
-        workspace.id
-      )
+      window.location.href = this.getUrl(workspace.id)
 
       if (this.urlStrategy === 'hash') {
         window.location.reload()
@@ -387,6 +392,10 @@ class WorkspacesService {
     await boot(workspace, this.pairsFromURL)
 
     return workspace
+  }
+
+  getUrl(id: string) {
+    return workspaceUrl(window.location.href, id, this.urlStrategy)
   }
 
   async addAndSetWorkspace(workspace) {
@@ -481,8 +490,10 @@ class WorkspacesService {
     return this.getWorkspace(workspace.id)
   }
 
-  async makeUniqueWorkspace(workspace: Workspace) {
-    const workspaces = await this.getWorkspaces()
+  async makeUniqueWorkspace(workspace: Workspace, previousId?: string) {
+    const workspaces = (await this.getWorkspaces()).filter(
+      w => w.id !== previousId
+    )
 
     workspace.name = uniqueName(
       workspace.name || randomString(4),
@@ -574,13 +585,27 @@ class WorkspacesService {
   }
 
   async renameWorkspace(workspace: Workspace, name: string) {
-    await this.removeWorkspace(workspace.id)
+    const previousId = workspace.id
+    const isCurrent = this.workspace && this.workspace.id === previousId
+    const renamed: Workspace = JSON.parse(
+      JSON.stringify({ ...workspace, name })
+    )
 
-    workspace.name = name
+    await this.makeUniqueWorkspace(renamed, previousId)
 
-    await this.makeUniqueWorkspace(workspace)
+    // one transaction: a failure must not lose the workspace
+    const tx = this.db.transaction('workspaces', 'readwrite')
+    tx.store.delete(previousId)
+    tx.store.put(renamed)
+    await tx.done
 
-    return this.db.add('workspaces', workspace)
+    workspace.id = renamed.id
+    workspace.name = renamed.name
+
+    if (isCurrent) {
+      localStorage.setItem(STORAGE_KEYS.workspace, workspace.id)
+      window.history.replaceState({}, '', this.getUrl(workspace.id))
+    }
   }
 
   async saveWorkspace(workspace: Workspace) {
@@ -591,22 +616,6 @@ class WorkspacesService {
 
   removeWorkspace(id: string) {
     return this.db.delete('workspaces', id)
-  }
-
-  saveGifs(storage: GifsStorage) {
-    return this.db.put('gifs', storage)
-  }
-
-  getGifs(slug: string) {
-    return this.db.get('gifs', slug)
-  }
-
-  getGifsKeywords() {
-    return this.db.getAllKeys('gifs')
-  }
-
-  deleteGifs(slug: string) {
-    return this.db.delete('gifs', slug)
   }
 
   async saveIndicator(indicator: IndicatorSettings, silent = false) {
@@ -774,18 +783,6 @@ class WorkspacesService {
 
   removePreset(id) {
     return this.db.delete('presets', id)
-  }
-
-  saveSound(sound: ImportedSound) {
-    return this.db.put('sounds', sound)
-  }
-
-  async getSound(id: string): Promise<ImportedSound> {
-    return this.db.get('sounds', id)
-  }
-
-  removeSound(id) {
-    return this.db.delete('sounds', id)
   }
 
   saveColor(color: string) {

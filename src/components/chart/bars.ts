@@ -1,5 +1,4 @@
 import { Bar, Renderer } from './chart.d'
-import { PrependState, registerPrependFromRealtime } from './prepend'
 import { isAgriExchange } from '@/services/productsService'
 
 /**
@@ -58,13 +57,12 @@ export function resetBar(bar: Bar) {
  * create a new object from an existing bar
  * to avoid reference when storing finished bar data to cache
  * @param {Bar} sourceBar do copy
- * @param {number} [timestamp] apply timestamp to returned bar
  */
-export function cloneSourceBar(sourceBar: Bar, timestamp?: number): Bar {
+export function cloneSourceBar(sourceBar: Bar): Bar {
   return {
     pair: sourceBar.pair,
     exchange: sourceBar.exchange,
-    time: timestamp || sourceBar.time,
+    time: sourceBar.time,
     open: sourceBar.open,
     high: sourceBar.high,
     low: sourceBar.low,
@@ -134,28 +132,5 @@ export function mergeBarsWithActiveBars(bars: Bar[], renderer: Renderer) {
         }
       }
     }
-  }
-}
-
-export function registerInitialBar(
-  renderer: Renderer,
-  market: string,
-  pair: string,
-  exchange: string,
-  close: number,
-  active?: boolean,
-  prepend?: PrependState
-) {
-  renderer.sources[market] = {
-    pair: pair,
-    exchange: exchange,
-    close: close,
-    active
-  }
-
-  resetBar(renderer.sources[market])
-
-  if (prepend) {
-    registerPrependFromRealtime(prepend, market, exchange, pair, close)
   }
 }

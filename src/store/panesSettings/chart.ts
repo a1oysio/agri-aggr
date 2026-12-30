@@ -72,7 +72,6 @@ export interface ChartPaneState {
   layouting: boolean | string
   timeframe: number
   indicatorsErrors: { [indicatorId: string]: string }
-  refreshRate?: number
   showAlerts?: boolean
   showAlertsLabel?: boolean
   showLegend: boolean
@@ -112,7 +111,6 @@ const state = {
   showIndicators: true,
   // 1 week (agricultural prices are weekly)
   timeframe: 604800,
-  refreshRate: 1000,
   showAlerts: true,
   showAlertsLabel: true,
   showLegend: true,
@@ -463,9 +461,6 @@ const mutations = {
   },
   TOGGLE_ALERTS_LABEL(state) {
     state.showAlertsLabel = !state.showAlertsLabel
-  },
-  SET_REFRESH_RATE(state, value) {
-    state.refreshRate = +value || 0
   },
   TOGGLE_LEGEND(state) {
     state.showLegend = !state.showLegend

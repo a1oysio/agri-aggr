@@ -1145,6 +1145,10 @@ export function getRendererIndicatorData(indicator: LoadedIndicator) {
       }
     }
 
+    if (instruction.state) {
+      instruction.state.window = instruction.length
+    }
+
     indicator.options.minLength = Math.max(
       indicator.options.minLength,
       instruction.length * 2
@@ -1159,7 +1163,6 @@ export function getRendererIndicatorData(indicator: LoadedIndicator) {
   }
 
   return {
-    canRender: indicator.options.minLength <= 1,
     functions,
     variables,
     plotsOptions,

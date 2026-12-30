@@ -192,9 +192,7 @@ const actions = {
     commit('SET_STATUS', 'loading')
 
     try {
-      const dataset = await loadAgriDataset(
-        fetchText,
-        borse,
+      const dataset = await loadAgriDataset(fetchText, borse, () =>
         hasAgriDataset() ? getAgriDataset() : undefined
       )
 

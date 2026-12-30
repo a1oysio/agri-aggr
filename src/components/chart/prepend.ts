@@ -68,32 +68,6 @@ export function registerPrependFromHistorical(
 }
 
 /**
- * Adds a new market bar to the PrependState based on real-time price data.
- * @param prepend The current state to update.
- * @param market The market identifier.
- * @param exchange The exchange identifier.
- * @param pair The trading pair identifier.
- * @param price The real-time price.
- */
-export async function registerPrependFromRealtime(
-  prepend: PrependState,
-  market: string,
-  exchange: string,
-  pair: string,
-  price: number
-) {
-  prepend.bars[market] = {
-    ...resetBar({
-      close: price
-    }),
-    pair: pair,
-    exchange: exchange,
-    cbuy: 1,
-    csell: 1
-  }
-}
-
-/**
  * Retrieves the set of bars ready to be injected at the beginning of the chart
  * @param prepend The current state containing initial market bars data.
  * @param time The first timestamp on the chart

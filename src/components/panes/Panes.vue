@@ -61,8 +61,6 @@ import { GridItem } from '@/utils/grid'
     MonthlyReturns: () =>
       import('@/components/monthlyReturns/MonthlyReturns.vue'),
     Seasonality: () => import('@/components/seasonality/Seasonality.vue'),
-    StorageAnalysis: () =>
-      import('@/components/storageAnalysis/StorageAnalysis.vue'),
     MarketMap: () => import('@/components/marketMap/MarketMap.vue'),
     Bulletin: () => import('@/components/bulletin/Bulletin.vue')
   }

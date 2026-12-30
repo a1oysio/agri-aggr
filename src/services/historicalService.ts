@@ -80,7 +80,7 @@ class HistoricalService extends EventEmitter {
         }
 
         if (!json.results.length) {
-          throw new Error('No more data')
+          throw new Error('Nessuna rilevazione quotata')
         }
 
         return this.normalizePoints(
@@ -95,11 +95,9 @@ class HistoricalService extends EventEmitter {
 
         throw err
       })
-      .then(data => {
+      .finally(() => {
         store.commit('app/TOGGLE_LOADING', false)
         delete this.promisesOfData[url]
-
-        return data
       })
 
     return this.promisesOfData[url]

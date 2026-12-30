@@ -401,6 +401,15 @@ export default class DrawingsOverlay {
 
     if (!this.tool) {
       this.anchor = null
+
+      if (!this.drawings.length) {
+        // nothing to draw: clear the canvas once, then stay idle
+        if (this.lastSignature !== 'empty') {
+          this.lastSignature = 'empty'
+          this.draw(null, [])
+        }
+        return
+      }
     }
 
     const g = this.geometry()

@@ -1,5 +1,6 @@
 import Vue from 'vue'
 import store from '@/store'
+import { isoWeekStart, periodStart } from '@/services/agriData'
 
 const DAY = 60 * 60 * 24
 
@@ -426,7 +427,7 @@ export function isOddTimeframe(timeframe) {
 }
 
 export const WEEK = DAY * 7
-// 2 and 3 weeks: groups of ISO weeks anchored on a monday (MULTIWEEK_ANCHOR)
+// 2 and 3 weeks: groups of ISO weeks anchored on a monday (see agriData.ts)
 export const WEEK2 = DAY * 14
 export const WEEK3 = DAY * 21
 // conventional ids for calendar month / quarter / half-year / year
@@ -435,9 +436,6 @@ export const MONTH = DAY * 30
 export const QUARTER = DAY * 90
 export const SEMESTER = DAY * 180
 export const YEAR = DAY * 365
-
-// first monday after the unix epoch (1970-01-05)
-export const MULTIWEEK_ANCHOR = DAY * 4
 
 const CALENDAR_MONTHS = {
   [MONTH]: 1,
@@ -507,10 +505,7 @@ export function countMissingBars(
 }
 
 export function floorTimestampToIsoWeek(timestamp: number) {
-  const dayOpen = Math.floor(timestamp / DAY) * DAY
-  const daysSinceMonday = (new Date(dayOpen * 1000).getUTCDay() + 6) % 7
-
-  return dayOpen - daysSinceMonday * DAY
+  return isoWeekStart(timestamp * 1000) / 1000
 }
 
 export function floorTimestampToTimeframe(
@@ -520,27 +515,8 @@ export function floorTimestampToTimeframe(
 ) {
   timeframe = +timeframe
 
-  if (timeframe === WEEK) {
-    return floorTimestampToIsoWeek(timestamp)
-  } else if (timeframe === WEEK2 || timeframe === WEEK3) {
-    return (
-      MULTIWEEK_ANCHOR +
-      Math.floor(
-        (floorTimestampToIsoWeek(timestamp) - MULTIWEEK_ANCHOR) / timeframe
-      ) *
-        timeframe
-    )
-  } else if (isCalendarTimeframe(timeframe)) {
-    const date = new Date(timestamp * 1000)
-    const months = CALENDAR_MONTHS[timeframe]
-
-    return (
-      Date.UTC(
-        date.getUTCFullYear(),
-        Math.floor(date.getUTCMonth() / months) * months,
-        1
-      ) / 1000
-    )
+  if (AGRI_TIMEFRAMES.some(({ value }) => value === timeframe)) {
+    return periodStart(timestamp * 1000, timeframe * 1000) / 1000
   }
 
   if (typeof isOdd === 'undefined') {

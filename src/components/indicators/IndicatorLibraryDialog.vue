@@ -134,7 +134,7 @@ export default {
   methods: {
     async handleFile(event) {
       try {
-        const json = await importService.getJSON(event.target.files[0])
+        const json = await importService.readImport(event.target.files[0])
 
         await importService.importIndicator(json, {
           save: true,

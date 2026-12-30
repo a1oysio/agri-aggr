@@ -48,6 +48,5 @@
   "alertsLineWidth": 1,
   "alertsClick": false,
   "alertSound": null,
-  "showThresholdsAsTable": true,
-  "storageTerms": {}
+  "showThresholdsAsTable": true
 }

@@ -60,6 +60,19 @@ export function latestWorkspaceId(
   return latest ? latest.id : null
 }
 
+/** Address of a workspace: only the hash (GitHub Pages) or the path changes */
+export function workspaceUrl(href: string, id: string, strategy: string) {
+  const url = new URL(href)
+
+  if (strategy === 'hash') {
+    url.hash = id
+  } else {
+    url.pathname = '/' + id
+  }
+
+  return url.href
+}
+
 /** One time copy of the legacy database, which is only read */
 export function copyLegacyDatabase() {
   // two tabs copying at once would make one delete the other's copy

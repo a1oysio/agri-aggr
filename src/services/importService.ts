@@ -40,8 +40,32 @@ class ImportService {
     })
   }
 
+  /** Read a file chosen by the user, once they accepted the risk of scripts */
+  async readImport(file: File) {
+    const json = await this.getJSON(file)
+
+    if (!notificationService.hasDismissed('import-security-warning')) {
+      if (
+        !(await dialogService.confirm({
+          title: 'Security Warning',
+          message: `⚠️ Proceed with <strong>Caution</strong>!<br><br>
+            <p>Importing a custom script into AGGR poses security risks and AGGR is not liable for any consequences; ensure you trust the source and understand the risks before proceeding.</p>`,
+          ok: `Accept and Proceed`,
+          requireScroll: true,
+          html: true
+        }))
+      ) {
+        throw new Error('Importazione annullata')
+      }
+
+      notificationService.dismiss('import-security-warning')
+    }
+
+    return json
+  }
+
   async importPreset(file: File, presetType?: string) {
-    const preset: Preset = await this.getJSON(file)
+    const preset: Preset = await this.readImport(file)
 
     if (!preset.data) {
       throw new Error('Preset is empty')
@@ -49,6 +73,10 @@ class ImportService {
 
     const type = preset.name.split(':')[0]
     const isPresetAPane = Object.values(PaneType).includes(type as PaneType)
+
+    if ([preset.type as string, type, presetType].includes('website')) {
+      preset.data.locked = true
+    }
 
     await workspacesService.savePreset(preset, presetType)
 
@@ -69,7 +97,7 @@ class ImportService {
   }
 
   async importWorkspace(file: File) {
-    const workspace = await this.getJSON(file)
+    const workspace = await this.readImport(file)
 
     if (!workspace.id || !workspace.name || !workspace.states) {
       throw new Error('Unrecognized workspace file')
@@ -79,11 +107,12 @@ class ImportService {
       throw new Error('Workspace seems empty')
     }
 
-    for (const paneId in workspace.states) {
-      const pane = workspace.states[paneId]
+    // the pane type is in the panes state, its settings in the state of its id
+    const panes = workspace.states.panes?.panes || {}
 
-      if (pane.type === 'website') {
-        pane.locked = true
+    for (const paneId in panes) {
+      if (panes[paneId].type === 'website' && workspace.states[paneId]) {
+        workspace.states[paneId].locked = true
       }
     }
 
@@ -188,24 +217,7 @@ class ImportService {
 
   async importAnything(file: File) {
     if (file.type === 'application/json' || file.type === 'text/plain') {
-      const json = await this.getJSON(file)
-
-      if (!notificationService.hasDismissed('import-security-warning')) {
-        if (
-          !(await dialogService.confirm({
-            title: 'Security Warning',
-            message: `⚠️ Proceed with <strong>Caution</strong>!<br><br>
-            <p>Importing a custom script into AGGR poses security risks and AGGR is not liable for any consequences; ensure you trust the source and understand the risks before proceeding.</p>`,
-            ok: `Accept and Proceed`,
-            requireScroll: true,
-            html: true
-          }))
-        ) {
-          return
-        }
-
-        notificationService.dismiss('import-security-warning')
-      }
+      const json = await this.readImport(file)
 
       if (json.formatName) {
         await this.importDatabase(file)

@@ -72,8 +72,6 @@ import DrawingsOverlay from '@/components/chart/DrawingsOverlay.vue'
 import AlertsList from '@/components/alerts/AlertsList.vue'
 import Btn from '@/components/framework/Btn.vue'
 
-import { Trade } from '@/types/types'
-
 @Component({
   name: 'Chart',
   components: {
@@ -160,21 +158,15 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     this.destroyChart()
   }
 
-  onTrades(trades: Trade[]) {
-    this.chart.queueTrades(trades)
-  }
-
   onAlert(alertEvent: AlertEvent) {
     this.chart.onAlert(alertEvent)
   }
 
   bindAggregator() {
-    aggregatorService.on('trades', this.onTrades)
     aggregatorService.on('alert', this.onAlert)
   }
 
   unbindAggregator() {
-    aggregatorService.off('trades', this.onTrades)
     aggregatorService.off('alert', this.onAlert)
   }
 

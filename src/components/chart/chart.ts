@@ -13,7 +13,6 @@ import {
 
 import { MAX_BARS_PER_CHUNKS } from '@/utils/constants'
 import {
-  getHms,
   getTimeframeForHuman,
   countMissingBars,
   nextTimeframeTimestamp,
@@ -71,12 +70,10 @@ import {
   createTextWatermark
 } from 'lightweight-charts'
 import { createPlotSeries, findPriceLine, removeAllPriceLines } from './series'
-import { Trade } from '@/types/types'
 import ChartControl from './controls'
 import TpoOverlay from './tpoOverlay'
 import DrawingsOverlay from './drawingsOverlay'
 import { ImbalancePrimitive } from './series/imbalancePrimitive'
-import grouping from './grouping'
 import {
   build,
   getBuildedIndicator,
@@ -91,7 +88,6 @@ import {
 import {
   cloneSourceBar,
   mergeBarsWithActiveBars,
-  registerInitialBar,
   resetRendererBar
 } from './bars'
 
@@ -135,8 +131,6 @@ export default class Chart {
     time: null
   }
 
-  private activeChunk: Chunk
-  private queuedTrades: Trade[] = []
   private historicalMarkets: string[]
   private seriesIndicatorsMap: { [serieId: string]: IndicatorReference } = {}
   private previousLogicalRange: string
@@ -147,9 +141,7 @@ export default class Chart {
     time: 0
   }
 
-  private _releaseQueueInterval: number
   private _releasePanTimeout: number
-  private _queueHandler = this.releaseQueue.bind(this)
   private _promiseOfMarkets: Promise<void>
   private _promiseOfMarketsRender: Promise<void>
   private _priceIndicatorId: string
@@ -170,7 +162,6 @@ export default class Chart {
 
   initialize() {
     this.createChart()
-    this.setupQueue()
     this.setupRecycle()
     this.setTimeframe(store.state[this.paneId].timeframe)
     this.setTimezoneOffset(store.state.settings.timezoneOffset)
@@ -987,8 +978,6 @@ export default class Chart {
     console.log(`[chart/${this.paneId}/controller] clear data`)
 
     this.activeRenderer = null
-    this.activeChunk = null
-    this.queuedTrades.splice(0, this.queuedTrades.length)
   }
 
   /**
@@ -1027,30 +1016,6 @@ export default class Chart {
     this.setTimeframe(store.state[this.paneId].timeframe)
   }
 
-  getActiveChunk() {
-    if (
-      !this.activeChunk &&
-      this.chartCache.cacheRange.to === this.activeRenderer.timestamp
-    ) {
-      this.activeChunk =
-        this.chartCache.chunks[this.chartCache.chunks.length - 1]
-      this.activeChunk.active = true
-    } else {
-      if (this.activeChunk) {
-        this.activeChunk.active = false
-      }
-      this.activeChunk = this.chartCache.saveChunk({
-        from: this.activeRenderer.timestamp,
-        to: this.activeRenderer.timestamp,
-        active: true,
-        rendered: true,
-        bars: []
-      })
-    }
-
-    return this.activeChunk
-  }
-
   /**
    * clear everything
    */
@@ -1061,7 +1026,6 @@ export default class Chart {
     this.clearData()
     this.clearChart()
     this.removeChart()
-    this.clearQueue()
     this.clearRecycle()
   }
 
@@ -1077,229 +1041,6 @@ export default class Chart {
     for (let i = 0; i < indicator.apis.length; i++) {
       removeAllPriceLines(indicator.apis[i])
       indicator.apis[i].setData([])
-    }
-  }
-
-  /**
-   * start queuing next trades
-   */
-  setupQueue() {
-    if (this._releaseQueueInterval) {
-      return
-    }
-
-    if (!store.state[this.paneId].refreshRate) {
-      this._releaseQueueInterval = requestAnimationFrame(this._queueHandler)
-      return
-    }
-
-    console.debug(
-      `[chart/${this.paneId}/controller] setup queue (${getHms(
-        store.state[this.paneId].refreshRate
-      )})`
-    )
-
-    this._releaseQueueInterval = setInterval(
-      this._queueHandler,
-      store.state[this.paneId].refreshRate
-    ) as unknown as number
-  }
-
-  /**
-   * release queue and stop queuing next trades (stops all timers handling realtime data)
-   * called when chart refresh rate changes (followed by setupQueue with new refresh rate)
-   */
-  clearQueue() {
-    if (!this._releaseQueueInterval) {
-      return
-    }
-
-    clearInterval(this._releaseQueueInterval)
-    cancelAnimationFrame(this._releaseQueueInterval)
-    delete this._releaseQueueInterval
-
-    this.releaseQueue()
-  }
-
-  /**
-   * pull trades from queue and render them immediately
-   */
-  releaseQueue() {
-    if (!this.queuedTrades.length) {
-      return
-    }
-
-    try {
-      this.renderRealtimeTrades(this.queuedTrades)
-    } catch (error) {
-      console.log(error)
-    } finally {
-      this.queuedTrades.splice(0, this.queuedTrades.length)
-    }
-  }
-
-  /**
-   * push a set of trades to queue in order to render them later
-   * @param {Trades[]} trades
-   */
-  queueTrades(trades) {
-    Array.prototype.push.apply(this.queuedTrades, trades)
-
-    if (!store.state[this.paneId].refreshRate) {
-      this._releaseQueueInterval = requestAnimationFrame(this._queueHandler)
-    }
-  }
-
-  /**
-   * take a set of trades, group them into bars while using activeRenderer for reference and render them
-   * also cache finished bar
-   * @param {Trade[]} trades trades to render
-   */
-  renderRealtimeTrades(trades) {
-    if (!trades.length) {
-      return
-    }
-
-    let redrawAll = false
-
-    for (let i = 0; i < trades.length; i++) {
-      const trade = trades[i]
-      const identifier = trade.exchange + ':' + trade.pair
-
-      if (typeof this.marketsFilters[identifier] === 'undefined') {
-        continue
-      }
-
-      let timestamp
-      if (this.activeRenderer) {
-        timestamp = grouping[this.activeRenderer.type]({
-          renderer: this.activeRenderer,
-          timeframe: this.timeframe,
-          trade,
-          isOdd: this.isOddTimeframe,
-          marketsFilters: this.marketsFilters
-        })
-      } else {
-        timestamp = trade.timestamp / 1000
-      }
-
-      if (!this.activeRenderer || this.activeRenderer.timestamp < timestamp) {
-        if (this.activeRenderer) {
-          if (
-            !this.activeChunk ||
-            (this.activeChunk.to < this.activeRenderer.timestamp &&
-              this.activeChunk.bars.length >= MAX_BARS_PER_CHUNKS)
-          ) {
-            // ensure active chunk is created and ready to receive bars
-            this.getActiveChunk()
-          }
-
-          if (!this.activeRenderer.bar.empty) {
-            this.updateBar(this.activeRenderer)
-          }
-
-          // feed activeChunk with active bar exchange snapshot
-          for (const source in this.activeRenderer.sources) {
-            if (this.activeRenderer.sources[source].empty === false) {
-              this.activeChunk.bars.push(
-                cloneSourceBar(
-                  this.activeRenderer.sources[source],
-                  this.activeRenderer.timestamp
-                )
-              )
-            }
-          }
-
-          this.activeChunk.to = this.chartCache.cacheRange.to =
-            this.activeRenderer.timestamp
-
-          if (this.renderedRange.to < this.activeRenderer.timestamp) {
-            this.renderedRange.to = this.activeRenderer.timestamp
-          }
-
-          this.nextBar(timestamp, this.activeRenderer)
-        } else {
-          this.activeRenderer = this.createRenderer(timestamp)
-        }
-      }
-
-      if (trade.timestamp) {
-        this.activeRenderer.lastTradeTimestamp = trade.timestamp / 1000
-      }
-
-      if (
-        !this.activeRenderer.sources[identifier] ||
-        typeof this.activeRenderer.sources[identifier].pair === 'undefined'
-      ) {
-        registerInitialBar(
-          this.activeRenderer,
-          identifier,
-          trade.pair,
-          trade.exchange,
-          +trade.price,
-          this.marketsFilters[identifier],
-          this.isPrepending && this.prepend
-        )
-        redrawAll = true
-      }
-
-      const isActive = this.marketsFilters[identifier]
-
-      if (trade.liquidation) {
-        this.activeRenderer.sources[identifier]['l' + trade.side] +=
-          trade.amount
-
-        this.activeRenderer.bar.empty = false
-
-        if (isActive) {
-          this.activeRenderer.bar['l' + trade.side] += trade.amount
-        }
-
-        continue
-      }
-
-      this.activeRenderer.sources[identifier].close = +trade.price
-
-      if (this.activeRenderer.sources[identifier].empty) {
-        this.activeRenderer.sources[identifier].open =
-          this.activeRenderer.sources[identifier].high =
-          this.activeRenderer.sources[identifier].low =
-            this.activeRenderer.sources[identifier].close
-      } else {
-        this.activeRenderer.sources[identifier].high = Math.max(
-          this.activeRenderer.sources[identifier].high,
-          this.activeRenderer.sources[identifier].close
-        )
-        this.activeRenderer.sources[identifier].low = Math.min(
-          this.activeRenderer.sources[identifier].low,
-          this.activeRenderer.sources[identifier].close
-        )
-      }
-
-      this.activeRenderer.sources[identifier]['c' + trade.side] += trade.count
-      this.activeRenderer.sources[identifier]['v' + trade.side] += trade.amount
-
-      this.activeRenderer.sources[identifier].empty = false
-
-      if (isActive) {
-        this.activeRenderer.bar['v' + trade.side] += trade.amount
-        this.activeRenderer.bar['c' + trade.side] += trade.count
-
-        this.activeRenderer.bar.empty = false
-      }
-    }
-
-    if (!this.activeRenderer || this.activeRenderer.bar.empty || redrawAll) {
-      if (redrawAll) {
-        this.renderAll()
-      }
-      return
-    }
-
-    this.updateBar(this.activeRenderer)
-
-    if (this.renderedRange.to < this.activeRenderer.timestamp) {
-      this.renderedRange.to = this.activeRenderer.timestamp
     }
   }
 
@@ -1828,58 +1569,6 @@ export default class Chart {
   }
 
   /**
-   * excecute indicators, updating chart series with renderer's data
-   * @param renderer
-   */
-  updateBar(renderer: Renderer) {
-    this.preventPan()
-
-    const toUpdate = []
-
-    for (let i = 0; i < this.loadedIndicators.length; i++) {
-      if (this.loadedIndicators[i].options.visible === false) {
-        continue
-      }
-
-      const indicator = this.loadedIndicators[i]
-      const serieData = renderer.indicators[indicator.id]
-
-      this.loadedIndicators[i].adapter(
-        renderer,
-        serieData.functions,
-        serieData.variables,
-        indicator.apis,
-        indicator.options,
-        seriesUtils
-      )
-
-      if (serieData.canRender) {
-        for (let j = 0; j < indicator.apis.length; j++) {
-          const point = renderer.series[indicator.apis[j].id]
-          if (point && !point.rendered) {
-            if (
-              (indicator.model.plots[j].type === 'line' && !point.value) ||
-              (indicator.model.plots[j].type === 'histogram' && !point.value) ||
-              ((indicator.model.plots[j].type === 'cloudarea' ||
-                indicator.model.plots[j].type === 'brokenarea') &&
-                point.lowerValue === null) ||
-              (indicator.model.plots[j].type === 'histogram' && !point.value)
-            ) {
-              continue
-            }
-            toUpdate.push([indicator.apis[j], point])
-          }
-        }
-      }
-    }
-
-    for (let i = 0; i < toUpdate.length; i++) {
-      toUpdate[i][0].update(toUpdate[i][1])
-      toUpdate[i][1].rendered = true
-    }
-  }
-
-  /**
    * excecute indicators with renderer's data, and return series points
    * @param {Renderer} renderer
    * @param {string[]} indicatorsIds id of indicators to execute (all indicators calculated if null)
@@ -1935,6 +1624,8 @@ export default class Chart {
           (typeof point.value !== 'undefined' && point.value === null) ||
           (typeof point.lowerValue !== 'undefined' &&
             point.lowerValue === null) ||
+          // a window without enough observations yet (see serieUtils ready())
+          Object.values(point).some(Number.isNaN) ||
           (indicator.model.plots[j] &&
             indicator.model.plots[j].type === 'histogram' &&
             point.value === 0)
@@ -1979,7 +1670,7 @@ export default class Chart {
 
   /**
    * Create empty renderer
-   * this is called on first realtime trade or when indicator(s) are rendered from start to finish
+   * this is called when indicator(s) are rendered from start to finish
    * @param {number} firstBarTimestamp  - create at time
    * @param {string[]} indicatorsIds    - id of indicators to bind (if null all indicators are binded)
    * @return {Renderer}
@@ -2050,40 +1741,8 @@ export default class Chart {
    * @param {number} timestamp timestamp of the next bar
    * @param {Renderer?} renderer bar to use as reference
    */
-  nextBar(timestamp, renderer?: Renderer, afterGap = false) {
-    let missingBars = 0
-
-    if (
-      this.fillGapsWithEmpty &&
-      renderer === this.activeRenderer &&
-      this.activeRenderer.type === 'time' &&
-      countMissingBars(
-        this.activeRenderer.timestamp,
-        timestamp,
-        this.activeRenderer.timeframe
-      ) > 0
-    ) {
-      missingBars = countMissingBars(
-        this.activeRenderer.timestamp,
-        timestamp,
-        this.activeRenderer.timeframe
-      )
-
-      // the first increment closes the last quoted bar, the others are gaps
-      for (let k = 0; k < missingBars; k++) {
-        this.incrementRendererBar(renderer, k > 0)
-
-        for (let i = 0; i < this.loadedIndicators.length; i++) {
-          for (let j = 0; j < this.loadedIndicators[i].apis.length; j++) {
-            this.loadedIndicators[i].apis[j].update({
-              time: renderer.localTimestamp
-            })
-          }
-        }
-      }
-    }
-
-    this.incrementRendererBar(renderer, afterGap || missingBars > 0)
+  nextBar(timestamp, renderer: Renderer, afterGap = false) {
+    this.incrementRendererBar(renderer, afterGap)
     resetRendererBar(renderer)
 
     renderer.timestamp = timestamp
@@ -2112,9 +1771,6 @@ export default class Chart {
       if (!rendererSerieData) {
         continue
       }
-
-      rendererSerieData.canRender =
-        renderer.length >= rendererSerieData.minLength
 
       advanceIndicatorState(rendererSerieData, isGap)
     }

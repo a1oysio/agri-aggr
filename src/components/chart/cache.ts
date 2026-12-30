@@ -4,8 +4,6 @@ export interface Chunk {
   from: number
   to: number
   bars: Bar[]
-  rendered?: boolean
-  active?: boolean
 }
 
 export default class ChartCache {

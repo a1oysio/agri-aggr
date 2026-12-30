@@ -28,7 +28,6 @@ export enum PaneType {
   'monthly-returns' = 'monthly-returns',
   watchlist = 'watchlist',
   seasonality = 'seasonality',
-  'storage-analysis' = 'storage-analysis',
   'market-map' = 'market-map',
   bulletin = 'bulletin'
 }
@@ -84,12 +83,12 @@ const getters = {
   getFocusedPaneId: (state, getters, rootState) => (type: string) => {
     if (
       rootState.app.focusedPaneId &&
-      state.panes[rootState.app.focusedPaneId].type === type
+      state.panes[rootState.app.focusedPaneId]?.type === type
     ) {
       return rootState.app.focusedPaneId
     } else {
-      for (const id in state.panes.panes) {
-        if (state.panes.panes[id].type === type) {
+      for (const id in state.panes) {
+        if (state.panes[id].type === type) {
           return id
         }
       }

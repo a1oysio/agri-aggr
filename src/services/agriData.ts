@@ -136,7 +136,8 @@ function isoMonday(date: string) {
   return new Date(isoWeekStart(dateToMs(date))).toISOString().slice(0, 10)
 }
 
-function periodStart(ms: number, timeframe: number) {
+/** Start (ms) of the bar containing a time, for one of TIMEFRAMES */
+export function periodStart(ms: number, timeframe: number) {
   const d = new Date(ms)
 
   switch (timeframe) {
@@ -758,17 +759,18 @@ export class AgriDataset {
 /**
  * Read the given exchanges. One that fails never hides the others: its
  * `previous` data is kept if any, and the reason is in `errors`.
+ * `previous` is read after the download: another load may have ended meanwhile.
  */
 export async function loadAgriDataset(
   fetchText: FetchText,
   borse: string[],
-  previous?: AgriDataset
+  previous: () => AgriDataset | undefined = () => undefined
 ) {
-  const exchanges = previous ? { ...previous.exchanges } : {}
   const errors: { [borsa: string]: string } = {}
   const results = await Promise.allSettled(
     borse.map(borsa => loadExchange(fetchText, borsa))
   )
+  const exchanges = { ...previous()?.exchanges }
 
   results.forEach((result, index) => {
     if (result.status === 'fulfilled') {

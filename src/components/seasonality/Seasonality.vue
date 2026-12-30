@@ -32,6 +32,7 @@
         </div>
         <div class="dropdown-divider"></div>
       </template>
+      <hr />
       <i
         class="icon-info pane-seasonality__info"
         v-tippy
@@ -55,27 +56,7 @@
       Nessuna rilevazione quotata per {{ market }}.
     </div>
     <template v-else>
-      <div class="pane-seasonality__bar">
-        <label>
-          Inizio campagna
-          <select
-            class="form-control"
-            :value="settings.startMonth"
-            @change="
-              $store.commit(paneId + '/SET_START_MONTH', +$event.target.value)
-            "
-          >
-            <option
-              v-for="(label, index) of months"
-              :key="index"
-              :value="index"
-            >
-              {{ label }}
-            </option>
-          </select>
-        </label>
-        <div class="pane-seasonality__summary" v-html="summary"></div>
-      </div>
+      <div class="pane-seasonality__summary" v-html="summary"></div>
       <div ref="plot" class="pane-seasonality__plot">
         <svg
           v-if="width && height"
@@ -215,6 +196,24 @@
         </div>
       </div>
       <div class="pane-seasonality__legend">
+        <label>
+          Inizio campagna
+          <select
+            class="form-control"
+            :value="settings.startMonth"
+            @change="
+              $store.commit(paneId + '/SET_START_MONTH', +$event.target.value)
+            "
+          >
+            <option
+              v-for="(label, index) of months"
+              :key="index"
+              :value="index"
+            >
+              {{ label }}
+            </option>
+          </select>
+        </label>
         <span class="-last">— {{ seasonality.last.label }}</span>
         <span class="-median">- - mediana</span>
         <span class="-band">▮ {{ bandLabel }}</span>
@@ -866,24 +865,6 @@ export default class Seasonality extends Mixins(PaneMixin) {
     }
   }
 
-  &__bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.75rem;
-    padding: 0.25rem 0.5rem;
-
-    label {
-      color: var(--theme-color-o75);
-      white-space: nowrap;
-    }
-
-    select {
-      padding: 0.1rem 0.25rem;
-      font-size: 11px;
-    }
-  }
-
   &__swatch {
     display: inline-block;
     width: 0.65em;
@@ -893,6 +874,8 @@ export default class Seasonality extends Mixins(PaneMixin) {
   }
 
   &__summary {
+    // room for the header buttons
+    padding: 0.25rem 5.5rem 0.25rem 0.5rem;
     color: var(--theme-color-o75);
 
     ::v-deep .-warning {
@@ -1008,10 +991,20 @@ export default class Seasonality extends Mixins(PaneMixin) {
   &__legend {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.25rem 0.75rem;
     padding: 0.25rem 0.5rem;
     color: var(--theme-color-o50);
     font-size: 11px;
+
+    label {
+      white-space: nowrap;
+    }
+
+    select {
+      padding: 0.1rem 0.25rem;
+      font-size: 11px;
+    }
 
     .-last {
       color: var(--theme-buy-base);

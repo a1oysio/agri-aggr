@@ -45,24 +45,6 @@
       Nessuna rilevazione quotata per {{ market }}.
     </div>
     <template v-else>
-      <label class="pane-monthly-returns__bar">
-        Inizio campagna
-        <select
-          class="form-control"
-          :value="settings.startMonth"
-          @change="
-            $store.commit(paneId + '/SET_START_MONTH', +$event.target.value)
-          "
-        >
-          <option
-            v-for="(label, index) of monthsFull"
-            :key="index"
-            :value="index"
-          >
-            {{ label }}
-          </option>
-        </select>
-      </label>
       <div class="pane-monthly-returns__scroll hide-scrollbar">
         <table
           class="pane-monthly-returns__table"
@@ -119,6 +101,24 @@
           </tfoot>
         </table>
       </div>
+      <label class="pane-monthly-returns__bar">
+        Inizio campagna
+        <select
+          class="form-control"
+          :value="settings.startMonth"
+          @change="
+            $store.commit(paneId + '/SET_START_MONTH', +$event.target.value)
+          "
+        >
+          <option
+            v-for="(label, index) of monthsFull"
+            :key="index"
+            :value="index"
+          >
+            {{ label }}
+          </option>
+        </select>
+      </label>
     </template>
   </div>
 </template>
@@ -413,6 +413,8 @@ export default class MonthlyReturns extends Mixins(PaneMixin) {
     border-collapse: separate;
     border-spacing: 1px;
     table-layout: fixed;
+    // narrow pane: scroll sideways, never cut a number
+    min-width: 50em;
     font-family: $font-monospace;
     font-size: clamp(9px, 1.7cqw, 14px);
 
@@ -440,6 +442,9 @@ export default class MonthlyReturns extends Mixins(PaneMixin) {
 
     tbody th,
     tfoot th {
+      position: sticky;
+      left: 0;
+      background-color: var(--theme-background-base);
       text-align: right;
     }
 

@@ -401,6 +401,7 @@ export default class Seasonality extends Mixins(PaneMixin) {
       `solo nelle settimane quotate in almeno ${SEASONAL_MIN_SEASONS} stagioni. ` +
       'Gli anni spenti nella legenda restano nel calcolo. ' +
       'Le settimane non quotate restano vuote: nessun riempimento. ' +
+      'Con due quotazioni nella stessa settimana vale l’ultima. ' +
       'La settimana 53 esiste solo in alcuni anni: dove manca, la linea passa dalla 52 alla 1.' +
       (this.settings.indexed
         ? ' Indice = prezzo / prima quotazione della stagione × 100 (calcolato).'

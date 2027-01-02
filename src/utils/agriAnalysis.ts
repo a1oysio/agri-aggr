@@ -316,7 +316,7 @@ export function pickBand(
 /**
  * ISO 8601 week of a YYYY-MM-DD date (weeks start on monday, week 1 contains
  * the first thursday of the year). Each product has at most one observation
- * per ISO week (verified on both exchanges), so the ISO week is a safe key.
+ * per ISO week, except a few at Cuneo: there the last quoted one counts.
  */
 export function isoWeekOf(date: string): { year: number; week: number } {
   const [y, m, d] = date.split('-').map(Number)
@@ -421,6 +421,7 @@ export function quantile(sorted: number[], q: number): number {
  *
  * - The seasonal year starts at ISO week `startWeek` (1 = calendar year).
  * - No fill: an unquoted week has no point and does not enter the statistics.
+ * - Two quotations in the same ISO week (only Cuneo): the last one counts.
  * - The most recent season is excluded from the statistics, so it is compared
  *   with the history and not with itself.
  * - `indexed`: value = price / first quoted price of the season * 100
@@ -471,14 +472,11 @@ export function computeSeasonality(
     const season = byYear[year]
     const point: SeasonPoint = { week: iso.week, date, price, value: price }
 
-    if (season.points[iso.week]) {
-      throw new Error(
-        `two observations in ISO week ${iso.week} (${season.points[iso.week].date}, ${date})`
-      )
+    if (!season.points[iso.week]) {
+      season.n++
     }
 
     season.points[iso.week] = point
-    season.n++
 
     if (!season.base) {
       season.base = point

@@ -322,6 +322,24 @@ describe('computeSeasonality', () => {
     ])
   })
 
+  test('two observations in the same ISO week: the last quoted one counts', () => {
+    const result = computeSeasonality(
+      [
+        ['2014-05-28', 100, 100],
+        ['2014-05-30', 110, 110], // same week
+        ['2014-05-31', null, null], // not quoted: does not replace
+        ['2014-06-06', 120, 120]
+      ],
+      { indexed: true }
+    )
+    const season = result.seasons[0]
+
+    expect(season.n).toBe(2)
+    expect(season.base.date).toBe('2014-05-28')
+    expect(season.points[22]).toMatchObject({ date: '2014-05-30', price: 110 })
+    expect(season.points[22].value).toBeCloseTo(110, 10)
+  })
+
   test('history limited to the last N seasons', () => {
     const result = computeSeasonality(points, { historySeasons: 1 })
     expect(result.history.map(s => s.label)).toEqual(['2024'])

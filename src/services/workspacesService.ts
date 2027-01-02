@@ -865,9 +865,13 @@ class WorkspacesService {
  */
 const PREVIOUS_DEFAULT_SCRIPTS: { [libraryId: string]: string[] } = {
   price: [
-    'var ohlc = options.useHeikinAshi ? \n    avg_heikinashi(bar) : \n    options.useGaps ? \n    avg_ohlc_with_gaps(bar) : \n    avg_ohlc(bar)\n\nplotcandlestick(ohlc)'
+    'var ohlc = options.useHeikinAshi ? \n    avg_heikinashi(bar) : \n    options.useGaps ? \n    avg_ohlc_with_gaps(bar) : \n    avg_ohlc(bar)\n\nplotcandlestick(ohlc)',
+    'var ohlc = options.useHeikinAshi ? \n    avg_heikinashi(bar) : \n    options.useGaps ? \n    avg_ohlc_with_gaps(bar) : \n    avg_ohlc(bar)\n\nplotcandlestick(ohlc)\n\n// TPO (overlay, see tpoOverlay.ts): options.useTPO options.tpoColored options.tpoLetters'
   ],
-  marketprofile: ['plotcandlestick(avg_ohlc_with_gaps(bar))']
+  marketprofile: [
+    'plotcandlestick(avg_ohlc_with_gaps(bar))',
+    'plotcandlestick(avg_ohlc_with_gaps(bar))\n\n// profile (overlay, see tpoOverlay.ts): options.useLeftAxis options.tpoColored options.tpoLetters options.tickSize options.profileWidth'
+  ]
 }
 
 export function upgradeDefaultScript(libraryId: string, indicator: any) {

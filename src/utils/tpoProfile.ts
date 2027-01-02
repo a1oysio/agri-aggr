@@ -2,8 +2,8 @@
  * TPO / Market Profile on weekly (or coarser) agri bars.
  *
  * The source only gives a low/high per bar, no intraday and no volume: each
- * bar is ONE period (one letter) covering every price level between its low
- * and high. The per-level count is therefore the number of bars whose range
+ * bar is ONE period (one letter) covering every price level from its low to
+ * its high, both included. A level is centered on its price (+/- half a tick). The per-level count is therefore the number of bars whose range
  * overlaps the level, NOT time traded: POC and value area are a proxy.
  * Bars without a quotation are skipped (no letter, no forward-fill).
  */
@@ -15,7 +15,7 @@ export interface TpoBar {
 }
 
 export interface TpoLevel {
-  price: number // lower edge of the level (index * tick)
+  price: number // center of the level (index * tick)
   periods: number[] // indexes (in the input order, valid bars only) covering it
 }
 
@@ -68,23 +68,20 @@ function validRange(bar: { low?: number; high?: number }) {
   return a <= b ? [a, b] : [b, a]
 }
 
+/** Nearest level: low and high are rounded the same way, both are counted */
 const levelIndex = (price: number, tick: number) =>
-  Math.floor(price / tick + 1e-9)
+  Math.round(price / tick + 1e-9)
 
 /**
- * Highest level of a bar. A high exactly on a grid line does not open the
- * level above it (that cell would sit entirely over the real maximum); a
- * single-value bar (low == high) keeps its one level.
+ * Automatic tick: depends on the prices only, so that resizing the pane does
+ * not move the POC. Constant price: a level falls exactly on it.
  */
-function topLevelIndex(lo: number, hi: number, tick: number) {
-  const x = hi / tick
-  const r = Math.round(x)
+export function autoTick(bars: { low?: number; high?: number }[]) {
+  const prices = bars.flatMap(bar => validRange(bar) || [])
+  const max = Math.max(...prices)
+  const range = max - Math.min(...prices)
 
-  if (hi > lo && Math.abs(x - r) < 1e-9) {
-    return Math.max(r - 1, levelIndex(lo, tick))
-  }
-
-  return levelIndex(hi, tick)
+  return range > 0 ? niceTick(range) : max / 100 || 1
 }
 
 export function computeTpo(
@@ -115,17 +112,18 @@ export function computeTpo(
 
   for (const [lo, hi] of ranges) {
     first = Math.min(first, levelIndex(lo, tick))
-    last = Math.max(last, topLevelIndex(lo, hi, tick))
+    last = Math.max(last, levelIndex(hi, tick))
   }
 
   const levels: TpoLevel[] = []
 
   for (let i = first; i <= last; i++) {
-    levels.push({ price: i * tick, periods: [] })
+    // toPrecision: 3 * 0.1 is 0.30000000000000004
+    levels.push({ price: Number((i * tick).toPrecision(12)), periods: [] })
   }
 
   ranges.forEach(([lo, hi], period) => {
-    for (let i = levelIndex(lo, tick); i <= topLevelIndex(lo, hi, tick); i++) {
+    for (let i = levelIndex(lo, tick); i <= levelIndex(hi, tick); i++) {
       levels[i - first].periods.push(period)
     }
   })
@@ -152,7 +150,8 @@ export function computeTpo(
     }
   })
 
-  // value area: grow from the POC towards the side with more periods
+  // value area: grow from the POC towards the side with more periods,
+  // on a tie towards the one it has grown less on
   let lo = pocIndex
   let hi = pocIndex
   let acc = levels[pocIndex].periods.length
@@ -161,7 +160,7 @@ export function computeTpo(
     const below = lo > 0 ? levels[lo - 1].periods.length : -1
     const above = hi < levels.length - 1 ? levels[hi + 1].periods.length : -1
 
-    if (above >= below) {
+    if (above > below || (above === below && hi - pocIndex <= pocIndex - lo)) {
       hi++
       acc += above
     } else {

@@ -1,5 +1,5 @@
 import store from '@/store'
-import { computeTpo, niceTick, tpoLetter, TpoProfile } from '@/utils/tpoProfile'
+import { autoTick, computeTpo, tpoLetter, TpoProfile } from '@/utils/tpoProfile'
 import type Chart from './chart'
 
 /**
@@ -236,23 +236,21 @@ export default class TpoOverlay {
 
       const options = target.indicator.options
       const tick =
-        Number(options.tickSize) > 0
-          ? Number(options.tickSize)
-          : niceTick(
-              Math.max(...bars.map(b => b.high)) -
-                Math.min(...bars.map(b => b.low)),
-              Math.max(8, pane.height / 14)
-            )
+        Number(options.tickSize) > 0 ? Number(options.tickSize) : autoTick(bars)
       const profile = computeTpo(bars, tick)
 
       if (!profile) {
         continue
       }
 
+      // stable letter: position in the whole serie, not in the visible part
+      const positions = new Map(target.bars.map((b, i) => [b, i]))
+      const letters = bars.map(b => tpoLetter(positions.get(b)))
+
       if (target.mode === 'profile') {
-        this.drawProfile(ctx, target, profile, pane)
+        this.drawProfile(ctx, target, profile, letters, pane)
       } else {
-        this.drawCandles(ctx, target, bars, profile, tick)
+        this.drawCandles(ctx, target, bars, profile, letters)
       }
 
       this.drawNote(ctx, target, profile, pane)
@@ -262,8 +260,8 @@ export default class TpoOverlay {
   }
 
   private rowHeight(api, price: number, tick: number) {
-    const y1 = api.priceToCoordinate(price)
-    const y2 = api.priceToCoordinate(price + tick)
+    const y1 = api.priceToCoordinate(price - tick / 2)
+    const y2 = api.priceToCoordinate(price + tick / 2)
 
     return y1 === null || y2 === null ? null : { y: y2, h: Math.abs(y1 - y2) }
   }
@@ -294,13 +292,12 @@ export default class TpoOverlay {
     target: Target,
     bars: any[],
     profile: TpoProfile,
-    tick
+    letters: string[]
   ) {
     const options = target.indicator.options
     const timeScale = this.chart.chartInstance.timeScale()
     const barWidth = Math.max(1, timeScale.options().barSpacing * 0.9)
-    // stable letter: position in the whole serie, not in the visible part
-    const positions = new Map(target.bars.map((b, i) => [b, i]))
+    const half = profile.tick / 2
 
     for (const level of profile.levels) {
       const color = options.tpoColored
@@ -312,9 +309,14 @@ export default class TpoOverlay {
         const x = timeScale.timeToCoordinate(bar.time)
 
         // cell clipped to the real low / high of the bar (the grid slot can
-        // reach up to one tick beyond them)
-        const top = Math.min(level.price + tick, Math.max(bar.low, bar.high))
-        const bottom = Math.max(level.price, Math.min(bar.low, bar.high))
+        // reach up to half a tick beyond them)
+        const top = Math.min(level.price + half, Math.max(bar.low, bar.high))
+        const bottom = Math.max(level.price - half, Math.min(bar.low, bar.high))
+
+        if (top <= bottom && bar.low !== bar.high) {
+          continue
+        }
+
         const y1 = target.api.priceToCoordinate(top)
         const y2 = target.api.priceToCoordinate(bottom)
 
@@ -329,13 +331,19 @@ export default class TpoOverlay {
           barWidth,
           Math.abs(y2 - y1),
           color,
-          options.tpoLetters ? tpoLetter(positions.get(bar)) : undefined
+          options.tpoLetters ? letters[period] : undefined
         )
       }
     }
   }
 
-  private drawProfile(ctx, target: Target, profile: TpoProfile, pane) {
+  private drawProfile(
+    ctx,
+    target: Target,
+    profile: TpoProfile,
+    letters: string[],
+    pane
+  ) {
     const options = target.indicator.options
     const fromLeft = Boolean(options.useLeftAxis)
     const maxWidth = (pane.width * (Number(options.profileWidth) || 30)) / 100
@@ -370,7 +378,7 @@ export default class TpoOverlay {
           cell,
           row.h,
           color,
-          options.tpoLetters ? tpoLetter(period) : undefined
+          options.tpoLetters ? letters[period] : undefined
         )
       })
 
@@ -394,7 +402,7 @@ export default class TpoOverlay {
       `TPO: una lettera per rilevazione, livelli di ${profile.tick}${unit ? ' ' + unit : ''}` +
       ` · ${profile.periods} rilevazioni` +
       (target.mode === 'profile'
-        ? ` · POC ${profile.poc} (livello con più rilevazioni sovrapposte, non tempo scambiato)`
+        ? ` · VA ${profile.vaLow}–${profile.vaHigh} · POC ${profile.poc} (livello con più rilevazioni sovrapposte, non tempo scambiato)`
         : '')
 
     ctx.font = '10px sans-serif'

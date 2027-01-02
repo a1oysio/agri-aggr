@@ -9,7 +9,7 @@ vi.stubGlobal('window', {
 })
 ;(window as any).top = window
 vi.stubGlobal('navigator', { userAgent: '' })
-vi.stubGlobal('localStorage', { getItem: () => null })
+vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} })
 vi.stubGlobal('document', {
   createElement: () => ({ getContext: () => null, style: {} }),
   addEventListener() {}
@@ -198,5 +198,37 @@ describe('indicatori solo prezzo', () => {
     ])
 
     expect(out.map(o => o && o[0].value)).toEqual([0, 1, 2, undefined, 3, 0])
+  })
+})
+
+describe('opzioni TPO', () => {
+  const OLD_PROFILE =
+    'plotcandlestick(avg_ohlc_with_gaps(bar))\n\n// profile (overlay, see tpoOverlay.ts): options.useLeftAxis options.tpoColored options.tpoLetters options.tickSize options.profileWidth'
+
+  test.each(['price', 'marketprofile'])('%s: etichette chiare', id => {
+    const script = (defaultIndicators as any)[id].script
+    const { options } = build({ id, script, options: {} } as any, {})
+
+    expect(options.tpoColored).toMatchObject({
+      type: 'checkbox',
+      label: 'Scala di colori'
+    })
+    expect(options.tpoLetters).toMatchObject({
+      type: 'checkbox',
+      label: 'Lettere'
+    })
+  })
+
+  test('lo script salvato si aggiorna, quello modificato a mano no', async () => {
+    const { upgradeDefaultScript } = await import(
+      '../src/services/workspacesService'
+    )
+    const saved = { script: OLD_PROFILE, options: { tpoColored: false } }
+    const edited = { script: OLD_PROFILE + '\nline(1)' }
+
+    expect(upgradeDefaultScript('marketprofile', saved)).toBe(true)
+    expect(saved.script).toBe(defaultIndicators.marketprofile.script)
+    expect(saved.options.tpoColored).toBe(false)
+    expect(upgradeDefaultScript('marketprofile', edited)).toBe(false)
   })
 })

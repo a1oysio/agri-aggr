@@ -1,20 +1,9 @@
 import store from '@/store'
+import { AGRI_EXCHANGES } from '@/services/agriData'
 
 const PARSE_MARKET_REGEX = /([^:]*):(.*)/
 
-/**
- * Agricultural commodity exchanges read by services/agriData.ts.
- * Their markets (ex: VERONA:4) are historical only: no realtime connection.
- */
-export const AGRI_EXCHANGES = [
-  'VERONA',
-  'BOLOGNA',
-  'FOGGIA',
-  'FOGGIA_OLIVICOLI',
-  'TORINO',
-  'VERONA_ENERGIA'
-]
-
+/** Agricultural markets (ex: VERONA:4) are historical only: no realtime */
 export function isAgriExchange(exchangeId: string) {
   return AGRI_EXCHANGES.indexOf(exchangeId) !== -1
 }

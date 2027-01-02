@@ -183,7 +183,8 @@ const isQuoted = (row: AgriPoint) => row[1] !== null || row[2] !== null
  * Mapping (derived values, documented in the UI):
  * - weekly: low/high as published; open = close = (low + high) / 2
  *   (midpoint, NOT a value published by the source); when only one of
- *   low/high is published it is used for both;
+ *   low/high is published it is used for both; two observations in the same ISO
+ *   week (only Cuneo) are aggregated as below;
  * - 2w/3w/month/quarter/half-year/year: low = min of lows, high = max of highs,
  *   open = midpoint of the first observation, close = midpoint of the last.
  * Volumes / counts / liquidations are always 0.
@@ -754,8 +755,8 @@ export class AgriDataset {
   }
 }
 
-// shortcut: every year of the wanted exchanges is downloaded at boot (~11 MB
-// uncompressed for all six), load years on demand if the first load gets too slow
+// shortcut: every year of the wanted exchanges is downloaded at boot (~41 MB
+// uncompressed, 7.5 MB gzipped for all 23), load years on demand if the first load gets too slow
 /**
  * Read the given exchanges. One that fails never hides the others: its
  * `previous` data is kept if any, and the reason is in `errors`.
@@ -821,15 +822,38 @@ export function getAgriBorse() {
   )
 }
 
-/** every SPAI dataset: ids are the folders with _ instead of - */
+/**
+ * every SPAI dataset (https://spai.markets): ids are the folders with _ instead
+ * of -. The only list to update to add a borsa.
+ */
 export const AGRI_BORSE = [
   'verona',
   'bologna',
   'foggia',
   'foggia_olivicoli',
   'torino',
-  'verona_energia'
+  'verona_energia',
+  'bari',
+  'bolzano',
+  'catanzaro',
+  'cun_grano_duro',
+  'cuneo',
+  'mantova',
+  'marche',
+  'milano',
+  'padova',
+  'parma',
+  'pavia',
+  'perugia',
+  'pescara',
+  'piacenza',
+  'reggio_emilia',
+  'roma',
+  'treviso'
 ]
+
+/** market prefixes (ex: VERONA in VERONA:4) */
+export const AGRI_EXCHANGES = AGRI_BORSE.map(borsa => borsa.toUpperCase())
 
 export const DEFAULT_AGRI_DATA_URL =
   'https://raw.githubusercontent.com/a1oysio/spai/main/dataset/'

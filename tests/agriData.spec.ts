@@ -3,9 +3,11 @@ import path from 'path'
 import { beforeAll, describe, expect, test } from 'vitest'
 
 import {
+  AGRI_BORSE,
   AgriDataset,
   FetchText,
   TIMEFRAMES,
+  borsaFolder,
   dateToMs,
   isoWeekStart,
   loadAgriDataset,
@@ -561,5 +563,33 @@ describe.skipIf(!fs.existsSync(REAL_DATASET))(
       expect(revisions.some(r => r.code === '590-consumo')).toBe(true)
       expect(revisions.some(r => r.code === '590-netto')).toBe(false)
     })
+  }
+)
+
+describe.skipIf(!fs.existsSync(REAL_DATASET))(
+  'real datini dataset: every borsa',
+  () => {
+    // the energy products are split in 3 series, tested above
+    for (const borsa of AGRI_BORSE.filter(id => id !== 'verona_energia')) {
+      test(`${borsa}: products and quoted rows match the source`, async () => {
+        const dataset = await load([borsa], REAL_DATASET)
+        const dir = path.join(REAL_DATASET, borsaFolder(borsa))
+        const meta = JSON.parse(
+          fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')
+        )
+        const markets = dataset.markets()
+
+        expect(markets.length).toBe(
+          parseCsv(fs.readFileSync(path.join(dir, 'products.csv'), 'utf8'))
+            .length
+        )
+        // series() resolves every market id
+        expect(
+          markets
+            .flatMap(market => dataset.series(market).points)
+            .filter(p => p[1] !== null || p[2] !== null).length
+        ).toBe(meta.n_quoted)
+      }, 30000)
+    }
   }
 )

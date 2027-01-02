@@ -33,6 +33,7 @@ describe('agri markets', () => {
 
   test('isAgriMarket', () => {
     expect(isAgriMarket('VERONA:4')).toBe(true)
+    expect(isAgriMarket('CUN_GRANO_DURO:1')).toBe(true)
     expect(isAgriMarket('BINANCE:btcusdt')).toBe(false)
   })
 })

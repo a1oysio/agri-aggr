@@ -1,5 +1,6 @@
 import Vue from 'vue'
 import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
+import { AGRI_EXCHANGES } from '@/services/agriData'
 import { ModulesState } from '.'
 
 export interface ExchangeSettings {
@@ -19,9 +20,7 @@ export function isExchangeLocked(id: string) {
   return id === 'BOLOGNA' && import.meta.env.VITE_APP_ENABLE_BOLOGNA !== 'true'
 }
 
-export const supportedExchanges = import.meta.env.VITE_APP_EXCHANGES.split(
-  ','
-).map(id => id.toUpperCase())
+export const supportedExchanges = AGRI_EXCHANGES
 
 const state = supportedExchanges.reduce(
   (exchangesState: ExchangesState, id: string) => {

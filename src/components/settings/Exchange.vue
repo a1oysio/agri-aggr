@@ -88,11 +88,7 @@ export default class Exchange extends Vue {
       return this.meta.exchange.name
     }
 
-    return (
-      'Borsa Merci di ' +
-      this.id[0] +
-      this.id.slice(1).toLowerCase().replace(/_/g, ' ')
-    )
+    return this.id.replace(/_/g, ' ')
   }
 
   get locked() {
